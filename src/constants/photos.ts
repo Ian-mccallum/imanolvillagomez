@@ -1,4 +1,5 @@
 import { Photo } from '@/types';
+import shootBrutalismus2026 from '@/constants/data/photos-shoot-20261114.json';
 import shootSuzySheer2026 from '@/constants/data/photos-shoot-20261122.json';
 import shootPatch2026 from '@/constants/data/photos-shoot-20261108.json';
 import shootRosaceaBoy2026 from '@/constants/data/photos-shoot-20261123.json';
@@ -229,6 +230,9 @@ const photosArchive: Photo[] = [
  * shoots listed most-recent-first.
  */
 const photosChronological: Photo[] = [
+  // BRUTALISMUS 3000 (shot Nov 14) — array order is 1st through 10th as requested.
+  // No tour given, so untagged.
+  ...(shootBrutalismus2026 as Photo[]),
   // SUZY SHEER (shot Nov 8) — array order is 1st through 6th as requested.
   // Data file uses 20261122 because photos-shoot-20261123.json is ROSACEA BOY and photos-shoot-20261108.json is PATCH+.
   // No tour given, so untagged.
