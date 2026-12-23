@@ -38,7 +38,7 @@ export const PrivacyPage = () => {
   
   // Update both dates (and the text below) whenever the policy changes. A fixed date is required:
   // California's CalOPPA asks for a real effective date, not the date the page happens to be viewed.
-  const LAST_UPDATED = 'November 5, 2026';
+  const LAST_UPDATED = 'December 23, 2026';
 
   const sections = [
     {
@@ -67,7 +67,7 @@ This policy is effective as of ${LAST_UPDATED}. We've kept it short and in plain
 If you email us (the Contact page shows our address after a few quick checks), we receive your email address, your name if you include it, your message and anything you attach. We use it to answer you, to discuss and plan work with you, and to keep a record of our conversations. The checkbox and math question on the Contact page are checked in your browser. Your answers are never sent to us.
 
 INFORMATION COLLECTED AUTOMATICALLY:
-• Visit statistics. When you view a page, Vercel Web Analytics records the page address, the website that sent you here, your approximate location (worked out from your IP address), your browser, operating system and device type, and the time. See "Analytics" below.
+• Visit statistics. When you view a page or watch a video, Vercel Web Analytics records the page address or the video's file name, the website that sent you here, your approximate location (worked out from your IP address), your browser, operating system and device type, and the time. See "Analytics" below.
 • Technical request data. Every time your browser loads a page, image or video, it sends our hosting and delivery providers standard technical information: your IP address, browser type, the address requested, the page you came from and the time. They use it to deliver the content, keep the site fast and working, and protect it from abuse. They may keep it in server logs.
 • A bot check on the Contact page. Before it shows our email address, the Contact page runs Cloudflare Turnstile. Turnstile looks at limited technical signals, such as your IP address and browser details, to tell people apart from automated bots that harvest email addresses.
 
@@ -77,7 +77,7 @@ We don't ask for or collect payment details, government ID numbers, passwords, p
     {
       id: 'analytics',
       title: 'ANALYTICS',
-      content: `We use Vercel Web Analytics to understand, in total, how people use the site: which pages are popular, how visitors find us and what kinds of devices they use. That helps us decide what work to show and keep the site working well.
+      content: `We use Vercel Web Analytics to understand, in total, how people use the site: which pages and videos are popular, how visitors find us and what kinds of devices they use. That helps us decide what work to show and keep the site working well.
 
 HOW IT PROTECTS YOUR PRIVACY:
 • No cookies. It doesn't place cookies or similar identifiers on your device.
@@ -86,7 +86,7 @@ HOW IT PROTECTS YOUR PRIVACY:
 • Totals only. We see numbers like "120 visitors from Canada this week." We can't see who you are, and we don't try to find out.
 • Limited scope. We've set it to run only on the public site, not on our private tools, and to remove extra details from web addresses before they're sent. The exception is standard campaign tags (like "utm_source"), which tell us which link brought you here.
 
-We may save daily summaries of these totals, such as page view counts, top pages, referring websites, countries and device types, so we can see trends over time. These summaries contain no information about individual visitors.
+We may save daily summaries of these totals, such as page view counts, top pages and videos, referring websites, countries and device types, so we can see trends over time. These summaries contain no information about individual visitors.
 
 WANT TO OPT OUT?
 Turn on "Global Privacy Control" or "Do Not Track" in your browser, and the site won't load analytics for you (see below). Privacy extensions and content blockers that block analytics scripts work too. The site works the same either way.

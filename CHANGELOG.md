@@ -21,6 +21,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Less to fill in.** One Add a note button per file, no title question when every
   artist is named, and plainer words throughout. "Same as last" is gone: it copied the
   previous artist's title onto a new drop.
+- **Videos people watch are now counted, not guessed.** A video counts when a visitor keeps
+  it open for 3 seconds. Loads from Cloudflare are no longer used: they included the home page
+  background and every video next to the one opened. The privacy page says so.
 
 ### Fixed
 
@@ -29,6 +32,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   always answers 0. The first update now also brings in the last 31 days, and a missed
   day fills itself in later.
 - Insights says so when an update fails, instead of showing zeros and "Updated just now".
+- **On Google covers the whole period.** It read only three days at a time and showed days
+  Google hadn't finished counting as zeros.
+- **"Direct or unknown" no longer counts people twice.** Someone who came from Instagram and
+  opened a second page was also counted as having no source.
 
 ### Added
 

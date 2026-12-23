@@ -73,6 +73,21 @@ days it never saved in full, so the first run brings in the whole month and a mi
 cron repairs itself. Vercel's Hobby plan refuses anything older, so a gap longer than
 that is lost. **Update now** reruns it, at most every 10 minutes.
 
+**Which videos people watch** is counted by the public site, not by Cloudflare: opening
+one video also loads its neighbours, and the home page background loads on every visit,
+so file loads can't say what was watched. `FullscreenModal` calls `countVideo` once a video
+has been open for 3 seconds, which sends Vercel a page view of a made-up path,
+`/watch/<file>`. The collector takes those back out of the pages and page views. Vercel's
+own dashboard still shows them as pages.
+
+**How they find you** doesn't match Vercel's dashboard on purpose. Only a visitor's first page
+carries where they came from, and Vercel counts them again as "no source" on the next page. The
+Studio shows "Direct or unknown" as the visitors left over after the known sources.
+
+**On Google** reads up to 90 days from Search Console on every run and saves the days that
+changed. Google answers 0 for days it hasn't finished counting
+(`firstIncompleteDate`); those stay empty until it has.
+
 ### Library and site edits
 
 The build writes `dist/site-manifest.json` (`scripts/build-manifest.mjs`): every photo
@@ -176,10 +191,9 @@ Imanol hits a Vercel login on every preview link.
 | `VERCEL_ANALYTICS_TOKEN` | a Vercel token limited to this project; make it at vercel.com/account/tokens (the CLI's own login can't create one) |
 | `CRON_SECRET` | 32+ random characters; Vercel sends it to the cron |
 | `VERCEL_PROJECT_ID` / `VERCEL_TEAM_ID` | optional; the project id defaults to `imanolvillagomez`'s |
-
-| `GSC_SERVICE_ACCOUNT_JSON` | the service account key JSON (raw or base64); add its email to the Search Console property as a Restricted user |
+| `GSC_SERVICE_ACCOUNT_JSON` | the service account key JSON (raw or base64); its email needs access to the Search Console property (see below) |
 | `GSC_SITE` | `sc-domain:imanolvillagomez.com` (domain property) |
-| `CF_ANALYTICS_TOKEN` / `CF_ZONE_ID` | Cloudflare token with Account Analytics: Read + Zone Analytics: Read; the zone id of imanolvillagomez.com |
+| `CF_ANALYTICS_TOKEN` / `CF_ZONE_ID` | Cloudflare token with Account Analytics: Read + Zone Analytics: Read; the zone id of imanolvillagomez.com. Used for the storage size in Library |
 | `SITE_ORIGIN` | optional; defaults to `https://www.imanolvillagomez.com` |
 
 Add one with `vercel env add <name> -e production --sensitive --project imanolvillagomez`,
@@ -188,11 +202,15 @@ instead of waiting for 09:15 UTC, run
 `vercel crons run /api/insights-collect --project imanolvillagomez`.
 
 Each source is optional: without its variables its card says Ian is connecting it, and
-a failed run keeps the last good numbers. Search Console data lags 2–3 days; the
-collector rechecks the last three days and inspects 20 sitemap pages per run. Video
-"loads" count GETs answered 200/206 on `videos.imanolvillagomez.com` (range requests
-inflate them: approximate). If Cloudflare rejects the GraphQL fields on the Free plan,
-the source shows as failed and the rest still works.
+a failed run keeps the last good numbers. Search Console data lags 2–3 days, and the
+collector inspects 20 sitemap pages per run.
+
+Giving the service account access: Search Console → Settings → Users and permissions →
+Add user, as **Full**. In December 2026 that form refused new service accounts with "email not
+found". The way around it is to let the account verify the domain itself: with its own key, ask the
+Site Verification API for a `DNS_TXT` token, add that as a second TXT record at `@`, call
+`webResource.insert`, then Search Console's `sites.add` for `sc-domain:imanolvillagomez.com`.
+That makes it an owner, and it stays one only while its TXT record is there.
 
 ### R2 CORS
 
