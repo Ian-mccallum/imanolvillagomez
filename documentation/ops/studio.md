@@ -68,8 +68,10 @@ untrusted files as the user holding the secrets.
 **Insights** (`#insights/7d|30d|90d`) shows visitors from Vercel Web Analytics.
 A daily Vercel cron (`/api/insights-collect`, 09:15 UTC) snapshots today and the
 two days before into `analytics/daily/<date>.json` and rebuilds
-`analytics/summary.json`, which is all the page reads. History outlives Vercel's
-one-month Hobby window. **Update now** reruns it, at most every 10 minutes.
+`analytics/summary.json`, which is all the page reads. It also fills any of the last 31
+days it never saved in full, so the first run brings in the whole month and a missed
+cron repairs itself. Vercel's Hobby plan refuses anything older, so a gap longer than
+that is lost. **Update now** reruns it, at most every 10 minutes.
 
 ### Library and site edits
 
@@ -171,7 +173,7 @@ Imanol hits a Vercel login on every preview link.
 
 | Variable | Value |
 |---|---|
-| `VERCEL_ANALYTICS_TOKEN` | a Vercel token for the team (read access to Web Analytics) |
+| `VERCEL_ANALYTICS_TOKEN` | a Vercel token limited to this project; make it at vercel.com/account/tokens (the CLI's own login can't create one) |
 | `CRON_SECRET` | 32+ random characters; Vercel sends it to the cron |
 | `VERCEL_PROJECT_ID` / `VERCEL_TEAM_ID` | optional; the project id defaults to `imanolvillagomez`'s |
 
@@ -179,6 +181,11 @@ Imanol hits a Vercel login on every preview link.
 | `GSC_SITE` | `sc-domain:imanolvillagomez.com` (domain property) |
 | `CF_ANALYTICS_TOKEN` / `CF_ZONE_ID` | Cloudflare token with Account Analytics: Read + Zone Analytics: Read; the zone id of imanolvillagomez.com |
 | `SITE_ORIGIN` | optional; defaults to `https://www.imanolvillagomez.com` |
+
+Add one with `vercel env add <name> -e production --sensitive --project imanolvillagomez`,
+then redeploy: a running deployment keeps its old values. To collect straight away
+instead of waiting for 09:15 UTC, run
+`vercel crons run /api/insights-collect --project imanolvillagomez`.
 
 Each source is optional: without its variables its card says Ian is connecting it, and
 a failed run keeps the last good numbers. Search Console data lags 2–3 days; the
