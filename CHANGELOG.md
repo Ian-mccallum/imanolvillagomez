@@ -34,6 +34,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Insights says so when an update fails, instead of showing zeros and "Updated just now".
 - **On Google covers the whole period.** It read only three days at a time and showed days
   Google hadn't finished counting as zeros.
+- **Library shows how much storage is used.** Cloudflare refused the question it was asked.
 - **"Direct or unknown" no longer counts people twice.** Someone who came from Instagram and
   opened a second page was also counted as having no source.
 

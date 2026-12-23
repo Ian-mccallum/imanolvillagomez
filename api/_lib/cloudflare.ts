@@ -25,6 +25,7 @@ export async function storage() {
       viewer { accounts(filter: { accountTag: $account }) {
         r2StorageAdaptiveGroups(limit: 1, filter: { datetime_geq: $since, bucketName: $bucket }, orderBy: [datetime_DESC]) {
           max { payloadSize objectCount }
+          dimensions { datetime } # Cloudflare only sorts by fields that are asked for
         }
       } }
     }`,
