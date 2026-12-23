@@ -674,6 +674,24 @@ test('someone from Instagram who opens more pages or a video is not also counted
   assert.deepEqual(from.map((r) => [r.key, r.visitors]), [['Instagram', 4], ['Facebook', 2], ['Direct or unknown', 2]]);
 });
 
+test('storage size: the query only sorts by a field it asks for, as Cloudflare requires', async () => {
+  const { storage } = await server.ssrLoadModule('/api/_lib/cloudflare.ts');
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, init) => {
+    const { query } = JSON.parse(init.body);
+    const [, field] = query.match(/orderBy: \[(\w+)_DESC\]/);
+    // Cloudflare's real refusal, recorded from the first live run
+    if (!new RegExp(`dimensions \\{[^}]*\\b${field}\\b`).test(query))
+      return Response.json({ data: null, errors: [{ message: `cannot order by ${field}: it is neither aggregated, nor a dimension` }] });
+    return Response.json({ data: { viewer: { accounts: [{ r2StorageAdaptiveGroups: [{ max: { payloadSize: 2817, objectCount: 24 }, dimensions: { [field]: '2026-12-23T20:40:00Z' } }] }] } }, errors: null });
+  };
+  try {
+    assert.deepEqual(await storage(), { bytes: 2817, objects: 24 });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 test('watched videos add up over a range and say when counting began', async () => {
   const { aggregateVideos } = await server.ssrLoadModule('/src/components/art/insights/model.ts');
   const day = (date, videos) => ({ date, traffic: { videos: videos?.map(([key, views]) => ({ key, views, visitors: 1 })) } });
