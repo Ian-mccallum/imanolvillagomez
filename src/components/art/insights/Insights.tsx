@@ -307,8 +307,14 @@ export default function Insights({
   }, [load]);
 
   const summary: InsightsSummary | null = data?.summary ?? null;
-  const a = useMemo(() => (summary ? aggregate(summary, range) : null), [summary, range]);
   const vercel = summary?.sources.vercel;
+  // a summary can hold only Google or video numbers, or nothing at all after a failed first update
+  const counted = !!summary?.days.some((d) => d.traffic);
+  const failed = !!vercel && !vercel.ok && vercel.connected !== false;
+  const a = useMemo(
+    () => (summary && counted ? aggregate(summary, range) : null),
+    [summary, counted, range]
+  );
   const delta = a ? change(a.visitors, a.previousVisitors) : null;
 
   const refresh = async () => {
@@ -317,7 +323,7 @@ export default function Insights({
     try {
       const { summary: next } = await api.refreshInsights();
       setData((d) => ({ connected: d?.connected ?? { vercel: true }, summary: next }));
-      setNote('Updated just now.');
+      setNote(next.sources.vercel?.ok ? 'Updated just now.' : '');
     } catch (e) {
       setNote(e instanceof Error && e.message ? e.message : 'Could not update. Try again.');
     } finally {
@@ -332,7 +338,7 @@ export default function Insights({
           <h1 id="insights-heading">Insights</h1>
           <p className="studio-muted">
             Who visits your website and what they look at.
-            {summary ? ` Updated ${new Date(summary.updatedAt).toLocaleString()}.` : ''}
+            {summary && !failed ? ` Updated ${new Date(summary.updatedAt).toLocaleString()}.` : ''}
           </p>
         </div>
         <div className="studio-insights-tools">
@@ -361,24 +367,28 @@ export default function Insights({
         </div>
       )}
       {!data && !error && <InsightsSkeleton />}
-      {data && !data.connected.vercel && !summary && (
+      {data && !data.connected.vercel && !counted && (
         <div className="studio-empty">
           <h3>Visitor numbers are almost ready</h3>
           <p>Ian is connecting your website's visitor counts. Nothing for you to do.</p>
         </div>
       )}
-      {data && data.connected.vercel && !summary && (
+      {data && data.connected.vercel && !counted && (
         <div className="studio-empty">
-          <h3>No numbers yet</h3>
-          <p>The first update runs once a day. Choose Update now to get today's numbers.</p>
+          <h3>{failed ? "Your visitor numbers didn't come through" : 'No numbers yet'}</h3>
+          <p>
+            {failed
+              ? 'Try Update now in 10 minutes. If it happens again, tell Ian.'
+              : 'Numbers update once a day. Choose Update now to get them sooner.'}
+          </p>
         </div>
       )}
       {a && (
         <>
-          {vercel && !vercel.ok && vercel.connected !== false && (
+          {failed && (
             <p className="studio-notice">
               Today's update didn't work, so these numbers are from{' '}
-              {vercel.dataThrough ? dayLabel(vercel.dataThrough) : 'the last good update'}.
+              {vercel?.dataThrough ? dayLabel(vercel.dataThrough) : 'the last good update'}.
             </p>
           )}
           {a.collectingSince && (
@@ -437,7 +447,7 @@ export default function Insights({
                       ? 'Computer'
                       : k === 'tablet'
                         ? 'Tablet'
-                        : k
+                        : k || 'Unknown'
                 }
                 unit="visitors"
               />

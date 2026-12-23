@@ -172,7 +172,7 @@ S3Client.prototype.send = async function (command) {
   const { Key, Body } = command.input;
   switch (command.constructor.name) {
     case 'GetObjectCommand': {
-      if (!objects.has(Key)) throw new Error('NoSuchKey');
+      if (!objects.has(Key)) throw Object.assign(new Error('NoSuchKey'), { name: 'NoSuchKey' });
       return { Body: { transformToString: async () => objects.get(Key) } };
     }
     case 'PutObjectCommand':
@@ -396,6 +396,80 @@ test('insights need a session or the cron secret, and stay "not connected" witho
   const again = await call('insights-collect', {}, auth.token);
   assert.equal(again.status, 200);
   assert.equal((await call('insights-collect', {}, auth.token)).status, 409);
+});
+
+test('visitor numbers: the first run saves every day Vercel still has, later runs only what is missing', async () => {
+  const { collect } = await server.ssrLoadModule('/api/_lib/insights.ts');
+  const { aggregate } = await server.ssrLoadModule('/src/components/art/insights/model.ts');
+  const DAY = 86400e3;
+  const now = Date.parse('2026-12-23T12:00:00Z');
+  const iso = (t) => new Date(t).toISOString().slice(0, 10);
+  const realFetch = globalThis.fetch;
+  const asked = [];
+  let refuse = false;
+  // answers in Vercel's recorded shape: a row per day and value, zero rows and "Others" included
+  globalThis.fetch = async (input) => {
+    const url = new URL(input);
+    if (url.hostname !== 'api.vercel.com') return realFetch(input);
+    if (refuse) return new Response('{}', { status: 403 });
+    assert.match(url.pathname, /\/visits\/aggregate$/, 'count answers 0 for a single day');
+    const [grain, by] = url.searchParams.getAll('by');
+    assert.equal(grain, 'day');
+    const since = Date.parse(url.searchParams.get('since'));
+    const until = Date.parse(url.searchParams.get('until'));
+    // the Hobby plan refuses the whole request when it reaches back too far
+    if (since < Date.parse('2026-11-22T00:00:00Z')) return new Response('{}', { status: 400 });
+    if (!by) asked.push([iso(since), iso(until)]);
+    const data = [];
+    for (let t = since; t <= until; t += DAY)
+      for (const [value, n] of by ? [['small', 1], ['big', 4], ['none', 0], ['Others', 2]] : [['', 5]])
+        data.push({ timestamp: `${iso(t)}T00:00:00.000Z`, visitors: n, pageviews: n * 2, ...(by && { [by]: value }) });
+    return Response.json({ data });
+  };
+  for (const k of [...objects.keys()]) if (k.startsWith('analytics/')) objects.delete(k);
+  // numbers another source already saved for a day must survive
+  objects.set('analytics/daily/2026-12-20.json', JSON.stringify({ date: '2026-12-20', videos: [{ file: 'A.mp4', loads: 3, bytes: 0 }] }));
+  process.env.VERCEL_ANALYTICS_TOKEN = 'fixture';
+  const send = S3Client.prototype.send;
+  try {
+    // storage hiccups on that day: its numbers stay, the other days are saved, and the run says it failed
+    S3Client.prototype.send = async function (command) {
+      if (command.constructor.name === 'GetObjectCommand' && command.input.Key.endsWith('2026-12-20.json')) {
+        S3Client.prototype.send = send;
+        throw new Error('timeout');
+      }
+      return send.call(this, command);
+    };
+    const hiccup = await collect(now);
+    assert.deepEqual([hiccup.sources.vercel.ok, hiccup.sources.vercel.error], [false, 'timeout']);
+    assert.equal(hiccup.days.length, 31);
+    assert.deepEqual(hiccup.days.find((d) => d.date === '2026-12-20'), { date: '2026-12-20', videos: [{ file: 'A.mp4', loads: 3, bytes: 0 }] });
+
+    const first = await collect(now);
+    assert.deepEqual(first.sources.vercel, { ok: true, dataThrough: '2026-12-23' });
+    assert.deepEqual([first.days.length, first.days[0].date], [31, '2026-11-23']);
+    assert.deepEqual(first.days.at(-1).traffic.pages, [{ key: 'big', visitors: 4, views: 8 }, { key: 'small', visitors: 1, views: 2 }]);
+    assert.deepEqual(first.days.filter((d) => d.partial).map((d) => d.date), ['2026-12-23']);
+    assert.equal(first.days.find((d) => d.date === '2026-12-20').videos[0].loads, 3);
+    assert.equal(aggregate(first, '30d', '2026-12-23').visitors, 150);
+
+    await collect(now + DAY);
+    // five missed days: the half-counted Dec 24 is read again, the days before it are not
+    const late = await collect(now + 6 * DAY);
+    assert.deepEqual(asked, [['2026-11-23', '2026-12-23'], ['2026-12-20', '2026-12-23'], ['2026-12-22', '2026-12-24'], ['2026-12-24', '2026-12-29']]);
+    assert.equal(late.days.length, 37);
+    assert.deepEqual(late.days.filter((d) => d.partial).map((d) => d.date), ['2026-12-29']);
+
+    refuse = true;
+    const failed = await collect(now + 7 * DAY);
+    assert.deepEqual(failed.sources.vercel, { ok: false, connected: true, error: 'Vercel 403', dataThrough: '2026-12-29' });
+    assert.equal(failed.days.length, 37);
+  } finally {
+    S3Client.prototype.send = send;
+    globalThis.fetch = realFetch;
+    delete process.env.VERCEL_ANALYTICS_TOKEN;
+    for (const k of [...objects.keys()]) if (k.startsWith('analytics/')) objects.delete(k);
+  }
 });
 
 test('Search Console: a verifiable RS256 assertion, weighted search totals, plain-language index health', async () => {

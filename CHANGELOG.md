@@ -25,6 +25,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Home no longer sounds caught up when drops could not be loaded.
+- **Insights counts visitors correctly.** It asked Vercel for one day's total in a way that
+  always answers 0. The first update now also brings in the last 31 days, and a missed
+  day fills itself in later.
+- Insights says so when an update fails, instead of showing zeros and "Updated just now".
 
 ### Added
 
