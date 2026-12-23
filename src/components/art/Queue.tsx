@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import * as api from './artApi';
-import { inProgress, needsAttention, requestTitle } from './studioModel';
+import { byNeed, inProgress, needsAttention, previewLink, requestTitle } from './studioModel';
 
 /** First few thumbnails per drop, signed links cached until shortly before they expire. */
 const stripCache = new Map<string, { at: number; urls: string[] }>();
@@ -32,8 +32,24 @@ function useStrip(r: api.ArtRequest) {
   return urls;
 }
 
+/** Previews opened in this tab: the next step moves from looking at it to publishing it. */
+const openedPreviews = new Set<string>();
+function usePreview(r: api.ArtRequest) {
+  const [, redraw] = useState(0);
+  const link = previewLink(r);
+  return {
+    link,
+    opened: !!link && openedPreviews.has(link),
+    onOpened: () => {
+      if (link) openedPreviews.add(link);
+      redraw((n) => n + 1);
+    },
+  };
+}
+const primaryIf = (yes: boolean) => `studio-button${yes ? ' studio-button-primary' : ''}`;
+
 const LABEL: Record<api.ArtStatus, string> = {
-  pending: 'Queued',
+  pending: 'In line',
   working: 'Preparing preview',
   question: 'Needs your answer',
   preview: 'Ready to review',
@@ -95,6 +111,7 @@ export function DropRow({
   workerDown?: boolean;
 }) {
   const strip = useStrip(r);
+  const preview = usePreview(r);
   const [confirm, setConfirm] = useState<'approve' | 'remove' | null>(null);
   const [feedback, setFeedback] = useState(false);
   const [text, setText] = useState('');
@@ -211,12 +228,18 @@ export function DropRow({
           <div className="studio-actions">
             {practice ? (
               <span className="studio-muted">Practice preview — nothing was uploaded</span>
-            ) : r.previewUrl ? (
+            ) : preview.link ? (
               <>
-                <a className="studio-button" href={r.previewUrl} target="_blank" rel="noreferrer">
+                <a
+                  className={primaryIf(!preview.opened)}
+                  href={preview.link}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={preview.onOpened}
+                >
                   Open preview <span aria-hidden>↗</span>
                 </a>
-                {inDetail && <SharePreview url={r.previewUrl} title={requestTitle(r)} />}
+                {inDetail && <SharePreview url={preview.link} title={requestTitle(r)} />}
               </>
             ) : (
               <span className="studio-muted">
@@ -225,7 +248,7 @@ export function DropRow({
             )}
             {(practice || r.previewUrl) && (
               <button
-                className="studio-button studio-button-primary"
+                className={primaryIf(practice || preview.opened)}
                 disabled={!!busy}
                 onClick={() => {
                   setConfirm('approve');
@@ -286,7 +309,7 @@ export function DropRow({
             disabled={!!busy}
             onClick={() => run('retry')}
           >
-            {busy === 'retry' ? 'Queueing…' : 'Try this drop again'}
+            {busy === 'retry' ? 'Starting…' : 'Try this drop again'}
           </button>
         </div>
       )}
@@ -454,11 +477,13 @@ function nextLine(r: api.ArtRequest, workerDown: boolean) {
         ? 'Waiting for the studio to come back. Your files are safe.'
         : r.siteChanged
           ? 'Your site changed since the last preview, so a fresh one is on its way.'
-          : 'Queued. The studio starts it within a couple of minutes.';
+          : 'In line. The studio starts it within a couple of minutes.';
     case 'working':
       return `Preparing your preview · ${t} so far`;
     case 'question':
-      return 'The studio has a question before it can continue.';
+      return r.questions?.length
+        ? `${r.questions[0]}${r.questions.length > 1 ? ` (+${r.questions.length - 1} more)` : ''}`
+        : 'The studio has a question before it can continue.';
     case 'preview':
       return 'Your preview is ready. Check it, then publish or ask for changes.';
     case 'failed':
@@ -486,7 +511,9 @@ function Stepper({ r }: { r: api.ArtRequest }) {
           aria-current={i === at ? 'step' : undefined}
         >
           <span className="studio-step-dot" aria-hidden />
-          <span className="studio-step-label">{label}</span>
+          <span className="studio-step-label">
+            {i !== at || tone === 'ok' ? label : tone === 'failed' ? 'Stopped' : 'Your answer'}
+          </span>
         </li>
       ))}
     </ol>
@@ -520,6 +547,7 @@ function DropCard({
   onChange: (r: api.ArtRequest) => void;
   workerDown: boolean;
 }) {
+  const preview = usePreview(r);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const retry = async () => {
@@ -561,14 +589,20 @@ function DropCard({
         <div className="studio-drop-card-actions">
           {r.status === 'preview' && (
             <>
-              <button className="studio-button studio-button-primary" onClick={onOpen}>
-                Review & publish
-              </button>
-              {r.previewUrl && (
-                <a className="studio-button" href={r.previewUrl} target="_blank" rel="noreferrer">
+              {preview.link && (
+                <a
+                  className={primaryIf(!preview.opened)}
+                  href={preview.link}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={preview.onOpened}
+                >
                   Open preview <span aria-hidden>↗</span>
                 </a>
               )}
+              <button className={primaryIf(preview.opened || !preview.link)} onClick={onOpen}>
+                Review & publish
+              </button>
             </>
           )}
           {r.status === 'question' && (
@@ -583,7 +617,7 @@ function DropCard({
                 disabled={busy}
                 onClick={retry}
               >
-                {busy ? 'Queueing…' : 'Try again'}
+                {busy ? 'Starting…' : 'Try again'}
               </button>
               <button className="studio-button" onClick={onOpen}>
                 Details
@@ -614,42 +648,55 @@ function LiveTile({ r, onOpen }: { r: api.ArtRequest; onOpen?: () => void }) {
   );
 }
 
+const things = (n: number) => (n === 1 ? '1 drop needs you' : `${n} drops need you`);
+
+/** Home: what needs Imanol first, then what's moving, then finished work. */
 export function Queue({
   requests,
   onChange,
-  onNewDrop,
   onOpen,
   onOlder,
+  upload,
+  draftCount = 0,
+  sending = false,
+  onDraft,
   workerDown = false,
   loading = false,
+  unknown = false,
 }: {
   requests: api.ArtRequest[];
   onChange: (r: api.ArtRequest) => void;
-  onNewDrop?: () => void;
   onOpen?: (id: string) => void;
   /** loads the next older page; absent when there is none */
   onOlder?: () => Promise<void>;
+  /** the add-work box, shown here when nothing else is waiting */
+  upload?: ReactNode;
+  /** files in the drop he hasn't sent yet */
+  draftCount?: number;
+  /** those files are uploading right now */
+  sending?: boolean;
+  onDraft?: () => void;
   workerDown?: boolean;
   /** first load still in flight: show placeholders, not the empty state */
   loading?: boolean;
+  /** the last check failed, so never claim he's caught up */
+  unknown?: boolean;
 }) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderError, setOlderError] = useState('');
   const [search, setSearch] = useState('');
-  const visible = useMemo(
+  const needs = requests.filter((r) => needsAttention(r.status)).sort(byNeed);
+  const going = requests.filter((r) => inProgress(r.status));
+  const live = useMemo(() => requests.filter((r) => r.status === 'live'), [requests]);
+  const found = useMemo(
     () =>
-      requests.filter(
-        (r) =>
-          r.status !== 'removed' &&
-          `${requestTitle(r)} ${r.city} ${r.files.map((f) => f.name).join(' ')}`
-            .toLowerCase()
-            .includes(search.toLowerCase())
+      live.filter((r) =>
+        `${requestTitle(r)} ${r.city} ${r.files.map((f) => f.name).join(' ')}`
+          .toLowerCase()
+          .includes(search.trim().toLowerCase())
       ),
-    [requests, search]
+    [live, search]
   );
-  const needs = visible.filter((r) => needsAttention(r.status));
-  const going = visible.filter((r) => inProgress(r.status));
-  const live = visible.filter((r) => r.status === 'live');
   const card = (r: api.ArtRequest) => (
     <DropCard
       key={r.id}
@@ -659,52 +706,28 @@ export function Queue({
       workerDown={workerDown}
     />
   );
+  const [title, line] = loading
+    ? ['Home', 'Checking your drops…']
+    : needs.length
+      ? [things(needs.length), needs.length > 1 ? 'Start at the top.' : '']
+      : unknown
+        ? ["Your drops couldn't be checked", 'You can still add work.']
+        : draftCount
+          ? sending
+            ? ['Sending your drop', 'Keep this page open until it finishes.']
+            : ['Pick up where you left off', '']
+          : going.length
+            ? ['Nothing needs you right now', 'The studio is working on it.']
+            : ["You're all caught up", ''];
   return (
     <section className="studio-queue" aria-labelledby="drops-heading">
       <div className="studio-section-head">
         <div>
-          <h1 id="drops-heading">Your drops</h1>
-          <p className="studio-muted">
-            {needs.length
-              ? `${needs.length} ${needs.length === 1 ? 'drop needs' : 'drops need'} you.`
-              : going.length
-                ? 'Nothing needs you right now. The studio is working.'
-                : 'All caught up.'}
-          </p>
+          <h1 id="drops-heading">{title}</h1>
+          {line && <p className="studio-muted">{line}</p>}
         </div>
-        {onNewDrop && (
-          <button className="studio-button studio-button-primary" onClick={onNewDrop}>
-            <span aria-hidden>+</span> New drop
-          </button>
-        )}
       </div>
-      {requests.length > 3 && (
-        <div className="studio-queue-tools">
-          <div className="studio-search">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              aria-hidden
-            >
-              <circle cx="11" cy="11" r="6.5" />
-              <path d="m16 16 4 4" />
-            </svg>
-            <input
-              type="search"
-              aria-label="Search drops"
-              placeholder="Search drops…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-        </div>
-      )}
-      {!requests.length && loading ? (
+      {loading && !requests.length ? (
         <div className="studio-drop-list" role="status" aria-label="Loading your drops">
           {[0, 1, 2].map((n) => (
             <div key={n} className="studio-drop-card studio-drop-skeleton" aria-hidden>
@@ -716,61 +739,77 @@ export function Queue({
             </div>
           ))}
         </div>
-      ) : visible.length ? (
+      ) : (
         <>
-          {needs.length > 0 && (
-            <section className="studio-drop-section" aria-labelledby="needs-heading">
-              <h2 id="needs-heading">
-                Needs you <span className="studio-nav-count is-attention">{needs.length}</span>
-              </h2>
-              <div className="studio-drop-list">{needs.map(card)}</div>
-            </section>
+          {(needs.length > 0 || draftCount > 0) && (
+            <div className="studio-drop-list">
+              {needs.map(card)}
+              {draftCount > 0 && (
+                <article className="studio-drop-card studio-draft-card" aria-label="Unsent drop">
+                  <div>
+                    <strong>{sending ? 'Sending…' : 'Not sent yet'}</strong>
+                    <p className="studio-muted">
+                      {draftCount} {draftCount === 1 ? 'file' : 'files'}{' '}
+                      {sending ? 'uploading' : 'waiting for you to send'}
+                    </p>
+                  </div>
+                  <button className={primaryIf(!needs.length && !sending)} onClick={onDraft}>
+                    {sending ? 'See progress' : 'Finish it'}
+                  </button>
+                </article>
+              )}
+            </div>
           )}
+          {!needs.length && !draftCount && upload}
           {going.length > 0 && (
             <section className="studio-drop-section" aria-labelledby="going-heading">
-              <h2 id="going-heading">In progress</h2>
+              <h2 id="going-heading">On its way</h2>
               <div className="studio-drop-list">{going.map(card)}</div>
             </section>
           )}
           {live.length > 0 && (
             <section className="studio-drop-section" aria-labelledby="live-heading">
-              <h2 id="live-heading">Live</h2>
-              <ul className="studio-live-grid">
-                {live.map((r) => (
-                  <LiveTile key={r.id} r={r} onOpen={onOpen ? () => onOpen(r.id) : undefined} />
-                ))}
-              </ul>
+              <h2 id="live-heading">On your website</h2>
+              {(live.length > 3 || onOlder) && (
+                <div className="studio-queue-tools">
+                  <div className="studio-search">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      aria-hidden
+                    >
+                      <circle cx="11" cy="11" r="6.5" />
+                      <path d="m16 16 4 4" />
+                    </svg>
+                    <input
+                      type="search"
+                      aria-label="Search finished drops"
+                      placeholder="Find an artist or city…"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+              {found.length ? (
+                <ul className="studio-live-grid">
+                  {found.map((r) => (
+                    <LiveTile key={r.id} r={r} onOpen={onOpen ? () => onOpen(r.id) : undefined} />
+                  ))}
+                </ul>
+              ) : (
+                <p className="studio-muted" role="status">
+                  Nothing matches “{search.trim()}”.{onOlder ? ' Try showing older drops.' : ''}
+                </p>
+              )}
             </section>
           )}
         </>
-      ) : (
-        <div className="studio-empty">
-          <span className="studio-empty-icon" aria-hidden>
-            <svg
-              width="22"
-              height="22"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M5 5h14v14H5zM5 10h14M10 10v9" />
-            </svg>
-          </span>
-          <h3>{requests.length ? 'No matching drops' : 'Your first drop starts here'}</h3>
-          <p>
-            {requests.length
-              ? 'Try a different search.'
-              : 'Add your work, check the preview, then choose when it goes live.'}
-          </p>
-          {!requests.length && onNewDrop && (
-            <button className="studio-button studio-button-primary" onClick={onNewDrop}>
-              Add new work
-            </button>
-          )}
-        </div>
       )}
       {onOlder && (
         <div className="studio-older">

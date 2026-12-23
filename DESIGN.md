@@ -93,13 +93,17 @@ Four layered neutrals (bg → surface → surface-2 → surface-3) separated by 
 ## Layout
 
 - ≥768px: fixed left sidebar (wordmark + nav), sticky top bar with status, website link and account menu; content centred at max 1120px.
-- <768px: sticky blurred top bar (wordmark + account), fixed bottom tab bar (icon + label, coral pill behind the active icon, count badges, safe-area padding). Every control is ≥44px tall.
+- <768px: sticky blurred top bar (wordmark + account), fixed bottom tab bar (Home, Add work, Library, Insights: four at most; Help sits in the top bar; icon + label, coral pill behind the active icon, count badges, safe-area padding). Every control is ≥44px tall.
 - Drop detail is a floating side sheet (720px, 12px inset) on desktop and a 94svh bottom sheet with a grip on phones. The image/video viewer is full-screen with a floating info bar.
 - The draft dock floats above content (above the tab bar on phones) as a blurred bar.
 
 ## Components
 
-**Drop card.** Surface card, title + meta left, status pill right, thumbnail strip, explanation, actions (primary action is always the coral button), then a footer with Files & notes and View drop. Attention states get a faint coral wash and border. Replies and confirmations are inset panels; delete confirmations use the danger tone.
+**Home.** Answers "what needs me now?" first. The title says how many drops need him; those cards come first (previews, then questions, then failures), then an unsent draft, then On its way and On your website. The upload box shows here only when nothing waits. If drops could not be checked, the title says so; it never says he is caught up.
+
+**Order.** Every unsent file shows its place on the site. Put in order: tap files first to last, tap again to undo, then Save order. Untapped files keep their order after the tapped ones. Nobody should have to write "1st, 2nd, 3rd" in a note.
+
+**Drop card.** Surface card: thumbnail, title + meta, four-step progress, explanation (a question is shown in full), then actions. Exactly one coral button, and it is the next step: Open preview first, then Review & publish once he has opened it. Attention states get a faint coral wash and border. Replies and confirmations are inset panels; delete confirmations use the danger tone.
 
 **Artists.** A drop can hold several artists. Each artist is a section card with order number, inline name field, file count, instructions field, ↑/↓ order controls and "Remove artist (keeps files)". Empty artists show a dashed drop zone. Files without an artist sit in a dashed "No artist yet" section. Review & send lists artists in site order.
 

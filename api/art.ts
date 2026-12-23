@@ -386,6 +386,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         placement: body.placement === 'top' ? 'top' : 'anywhere',
         note: clean(body.note, 4000),
         files,
+        ...(body.ordered === true ? { ordered: true } : {}),
         groups,
       };
       // thumbnails the browser managed to upload; a missing one just shows a placeholder
@@ -471,9 +472,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         status: 'pending',
         title: clean(body.title, 200) || from.title,
         city: clean(body.city, 100) || from.city,
-        placement: body.placement === 'top' ? 'top' : 'anywhere',
+        placement: body.placement ? (body.placement === 'top' ? 'top' : 'anywhere') : from.placement,
         note: clean(body.note, 4000),
         files,
+        ...(from.ordered ? { ordered: true } : {}),
         groups: (from.groups ?? []).filter((g) => files.some((f) => f.folder === g.folder)),
         ...(Object.keys(thumbs).length ? { thumbs } : {}),
       };

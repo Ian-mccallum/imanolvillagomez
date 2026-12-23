@@ -12,19 +12,19 @@ export interface StudioRoute {
 
 const VIEWS: StudioView[] = ['upload', 'drops', 'library', 'insights', 'help'];
 
-/** #drops, #drop/<id>, #library/<path>, #insights/<range>, #help; anything else is the upload canvas. */
+/** #upload, #drop/<id>, #library/<path>, #insights/<range>, #help; anything else is Home (the drops). */
 export function parseRoute(hash: string): StudioRoute {
   const [head, ...rest] = hash.replace(/^#\/?/, '').split('/');
   const tail = decodeURIComponent(rest.join('/'));
   if (head === 'drop' && tail) return { view: 'drops', drop: tail };
   if (VIEWS.includes(head as StudioView))
     return { view: head as StudioView, ...(tail ? { arg: tail } : {}) };
-  return { view: 'upload' };
+  return { view: 'drops' };
 }
 
 export function formatRoute(r: StudioRoute): string {
   if (r.drop) return `#drop/${encodeURIComponent(r.drop)}`;
-  if (r.view === 'upload') return '';
+  if (r.view === 'drops') return '';
   return `#${r.view}${r.arg ? `/${r.arg.split('/').map(encodeURIComponent).join('/')}` : ''}`;
 }
 

@@ -395,6 +395,7 @@ disagree. Several folders in one drop are several artists: each stays together a
 own block, and the blocks go on the site in the folder order listed (first folder
 highest), unless instructions say otherwise. A position on a file ("make this the 5th
 photo") counts inside its folder's block.
+${r.ordered ? `The list above is the order Imanol saw on screen when he sent this: inside each block, put the files on the site in exactly that order (first file first), unless his instructions or preview feedback say otherwise. Don't ask about the order unless his instructions contradict each other or the files came inside a .zip.` : ''}
 
 You are running headless — nobody can answer you mid-run. Rules:
 1. Before preparing anything, do the skill's ambiguity checks. If anything is unclear, write

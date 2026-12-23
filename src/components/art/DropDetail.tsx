@@ -408,7 +408,7 @@ export function DropDetail({
                         const b = badge(placements.get(f.name), r.status);
                         const short = f.name.split('/').pop();
                         return (
-                          <li key={f.key}>
+                          <li key={f.name}>
                             <button
                               className={`studio-thumb ${picking?.has(f.name) ? 'is-picked' : ''}`}
                               onClick={() =>

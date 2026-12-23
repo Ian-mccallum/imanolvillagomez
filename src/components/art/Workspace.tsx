@@ -40,8 +40,8 @@ export function WorkspaceHeader({
           ? 'Status unavailable'
           : online
             ? worker.state === 'working'
-              ? 'Processing a drop'
-              : 'Available'
+              ? 'Making a preview'
+              : 'Ready'
             : 'Offline';
   const showStatus =
     connected === false ||
@@ -106,6 +106,13 @@ export function WorkspaceHeader({
           >
             View website <span aria-hidden>↗</span>
           </a>
+          <button
+            className="studio-text-link studio-help-link"
+            aria-current={view === 'help' ? 'page' : undefined}
+            onClick={() => onView('help')}
+          >
+            Help
+          </button>
           <details className="studio-account" ref={account}>
             <summary aria-label="Studio account">
               <span className="studio-avatar" aria-hidden>
@@ -127,7 +134,7 @@ export function WorkspaceHeader({
             <div className="studio-account-panel">
               <p className="studio-account-name">Nol’s studio</p>
               <dl>
-                <dt>Processing</dt>
+                <dt>Studio</dt>
                 <dd>{workerLabel}</dd>
               </dl>
               {onBio && (
@@ -156,22 +163,22 @@ export function WorkspaceHeader({
       </header>
       <nav className="studio-navigation" aria-label="Studio">
         <button
-          aria-label={draftCount > 0 ? `New drop, ${draftCount} files in draft` : 'New drop'}
+          aria-label={attention > 0 ? `Home, ${attention} need you` : 'Home'}
+          aria-current={view === 'drops' ? 'page' : undefined}
+          onClick={() => onView('drops')}
+        >
+          <NavIcon kind="home" />
+          <span className="studio-nav-label">Home</span>
+          {attention > 0 && <span className="studio-nav-count is-attention">{attention}</span>}
+        </button>
+        <button
+          aria-label={draftCount > 0 ? `Add work, ${draftCount} files not sent yet` : 'Add work'}
           aria-current={view === 'upload' ? 'page' : undefined}
           onClick={() => onView('upload')}
         >
           <NavIcon kind="upload" />
-          <span className="studio-nav-label">New drop</span>
+          <span className="studio-nav-label">Add work</span>
           {draftCount > 0 && <span className="studio-nav-count">{draftCount}</span>}
-        </button>
-        <button
-          aria-label={attention > 0 ? `Your drops, ${attention} need attention` : 'Your drops'}
-          aria-current={view === 'drops' ? 'page' : undefined}
-          onClick={() => onView('drops')}
-        >
-          <NavIcon kind="drops" />
-          <span className="studio-nav-label">Your drops</span>
-          {attention > 0 && <span className="studio-nav-count is-attention">{attention}</span>}
         </button>
         <button
           aria-current={view === 'library' ? 'page' : undefined}
@@ -187,10 +194,6 @@ export function WorkspaceHeader({
           <NavIcon kind="insights" />
           <span className="studio-nav-label">Insights</span>
         </button>
-        <button aria-current={view === 'help' ? 'page' : undefined} onClick={() => onView('help')}>
-          <NavIcon kind="help" />
-          <span className="studio-nav-label">Help</span>
-        </button>
       </nav>
       {connected === false && (
         <div className="studio-notice is-problem" role="alert">
@@ -200,8 +203,8 @@ export function WorkspaceHeader({
       )}
       {worker && !online && connected && (
         <div className="studio-notice">
-          The worker is unavailable right now. You can still upload; your drop will wait safely in
-          the queue. Text Ian if it stays queued.
+          The studio is offline right now. You can still send work: it waits safely and starts when
+          the studio is back. Text Ian if this stays here.
         </div>
       )}
     </>
@@ -247,22 +250,22 @@ export function StudioHelp({
         <li>
           <h2>Add your work</h2>
           <p>
-            Choose photos, videos, a ZIP, or a whole folder. A folder becomes its own artist. You
-            can name each artist and leave instructions for individual files.
+            Choose photos, videos, a ZIP, or a whole folder. Tap Put in order, then tap them first
+            to last. That is the order on your site, so there is no need to write it out.
           </p>
         </li>
         <li>
-          <h2>Tell us where it goes</h2>
+          <h2>Say who it is</h2>
           <p>
-            Review & send opens the title, city, placement and instructions. Your recent answers are
-            saved as shortcuts. Keep this tab open until the upload finishes.
+            Review & send asks for the artist and the city. It goes to the top of the page unless
+            you choose Anywhere. Keep this tab open until the upload finishes.
           </p>
         </li>
         <li>
           <h2>Check your preview</h2>
           <p>
-            Follow the drop in Your drops. Answer any questions there. Open the preview, publish
-            when it is right, or choose Needs changes to request another version.
+            Home tells you when it is ready. Open the preview, then publish it, or choose Needs
+            changes to get another version.
           </p>
         </li>
       </ol>
@@ -270,9 +273,8 @@ export function StudioHelp({
         <h2>A few useful things</h2>
         <ul>
           <li>
-            Two artists at once? Send them in one drop: choose Add artist for each one, name it, add
-            its instructions, and use the arrows to put the artists in the order you want on your
-            site, top first.
+            Several artists? Send them in one drop, so there is one preview to check instead of one
+            each. Choose Add artist, name each one, and use the arrows to put the top artist first.
           </li>
           <li>
             Up to 200 files per drop, and 5 GB per file. Split larger collections into multiple
@@ -282,7 +284,7 @@ export function StudioHelp({
             Unsent work is saved on this device when browser storage is available. Drafts are not
             shared across devices or website addresses.
           </li>
-          <li>Uploads need this tab open. Once a drop is queued, you can leave and come back.</li>
+          <li>Uploads need this tab open. Once it says Sent, you can leave and come back.</li>
           <li>A failed drop can be retried without uploading all your files again.</li>
         </ul>
       </div>
@@ -298,7 +300,7 @@ export function StudioHelp({
   );
 }
 
-function NavIcon({ kind }: { kind: 'upload' | 'drops' | 'library' | 'insights' | 'help' }) {
+function NavIcon({ kind }: { kind: 'home' | 'upload' | 'library' | 'insights' }) {
   return (
     <svg
       width="18"
@@ -317,15 +319,8 @@ function NavIcon({ kind }: { kind: 'upload' | 'drops' | 'library' | 'insights' |
         <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
       ) : kind === 'library' ? (
         <path d="M4 5h6v14H4zM14 5h6v14h-6zM4 9h6M14 9h6" />
-      ) : kind === 'drops' ? (
-        <>
-          <path d="M5 5h14v14H5zM5 10h14M10 10v9" />
-        </>
       ) : (
-        <>
-          <circle cx="12" cy="12" r="8" />
-          <path d="M10 9a2 2 0 1 1 3 1.7c-1 .6-1 1.3-1 2.3M12 16h.01" />
-        </>
+        <path d="m4 11 8-7 8 7v9h-5v-6H9v6H4z" />
       )}
     </svg>
   );
