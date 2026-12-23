@@ -50,12 +50,12 @@ async function token() {
   return (await res.json()).access_token as string;
 }
 
-async function google(tok: string, url: string, body: unknown) {
+async function google(tok: string, url: string, body: unknown, ms = 8000) {
   const res = await fetch(url, {
     method: 'POST',
     headers: { authorization: `Bearer ${tok}`, 'content-type': 'application/json' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(ms),
   });
   if (!res.ok) throw new Error(`Search Console ${res.status}`);
   return res.json();
@@ -63,52 +63,52 @@ async function google(tok: string, url: string, body: unknown) {
 
 const site = () => encodeURIComponent(process.env.GSC_SITE ?? '');
 
-/** Search results for each day: totals, top searches and top pages. */
-export async function searchDays(days: string[]): Promise<Record<string, SearchDay>> {
+/**
+ * Search results by day: totals, top searches and top pages. Google reports a few days late and answers 0
+ * for days it hasn't finished, so only finished days are returned.
+ */
+export async function searchDays(since: string, until: string): Promise<Record<string, SearchDay>> {
+  type Row = { keys: string[]; clicks: number; impressions: number; position: number };
   const tok = await token();
   const url = `https://www.googleapis.com/webmasters/v3/sites/${site()}/searchAnalytics/query`;
-  const out: Record<string, SearchDay> = {};
-  for (const day of days) {
-    const q = (dimensions: string[], rowLimit: number) =>
-      google(tok, url, { startDate: day, endDate: day, dimensions, rowLimit, dataState: 'all' });
-    const [total, queries, pages] = await Promise.all([q([], 1), q(['query'], 25), q(['page'], 25)]);
-    const row = total.rows?.[0] ?? {};
-    const pick = (rows: { keys: string[]; clicks: number; impressions: number; position: number }[] = []) =>
-      rows.map((r) => ({
-        key: r.keys[0],
-        clicks: r.clicks,
-        impressions: r.impressions,
-        position: Math.round(r.position * 10) / 10,
-      }));
-    out[day] = {
-      clicks: row.clicks ?? 0,
-      impressions: row.impressions ?? 0,
-      position: row.position ? Math.round(row.position * 10) / 10 : null,
-      queries: pick(queries.rows),
-      pages: pick(pages.rows),
-    };
-  }
-  return out;
+  const byDay = async (...by: string[]): Promise<{ rows?: Row[]; metadata?: { firstIncompleteDate?: string } }> =>
+    google(tok, url, { startDate: since, endDate: until, dimensions: ['date', ...by], rowLimit: 25000, dataState: 'all' });
+  const [totals, queries, pages] = await Promise.all([byDay(), byDay('query'), byDay('page')]);
+  const round = (n: number) => Math.round(n * 10) / 10;
+  const unfinished = totals.metadata?.firstIncompleteDate ?? '9999';
+  const top = (rows: Row[] = [], day: string) =>
+    rows
+      .filter((r) => r.keys[0] === day)
+      .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
+      .slice(0, 25)
+      .map((r) => ({ key: r.keys[1], clicks: r.clicks, impressions: r.impressions, position: round(r.position) }));
+  return Object.fromEntries(
+    (totals.rows ?? []).filter((r) => r.keys[0] < unfinished).map(({ keys: [day], clicks, impressions, position }) => [
+      day,
+      { clicks, impressions, position: impressions ? round(position) : null, queries: top(queries.rows, day), pages: top(pages.rows, day) },
+    ])
+  );
 }
 
-/** Check a rotating slice of the sitemap with URL Inspection; returns the running picture. */
-export async function inspectSome(origin: string): Promise<IndexState> {
+/** Check a rotating slice of the sitemap with URL Inspection; returns the running picture and how many checks failed. */
+export async function inspectSome(origin: string): Promise<{ state: IndexState; failed: number }> {
   const state = (await getJson<IndexState>(INDEX)) ?? { pages: {}, cursor: 0, updatedAt: '' };
   const xml = await fetch(`${origin}/sitemap.xml`, { signal: AbortSignal.timeout(5000) }).then((r) =>
     r.ok ? r.text() : ''
   );
   const urls = [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => m[1]).slice(0, 500);
-  if (!urls.length) return state;
+  if (!urls.length) return { state, failed: 0 };
   const tok = await token();
   const batch = Array.from({ length: Math.min(INSPECT_PER_RUN, urls.length) }, (_, i) => urls[(state.cursor + i) % urls.length]);
-  // four at a time keeps the daily run short and far under the 600/minute quota
-  for (let i = 0; i < batch.length; i += 4)
-    await Promise.all(
-      batch.slice(i, i + 4).map(async (url) => {
+  let failed = 0;
+  // one check takes Google about 6 seconds; ten at a time stays inside the function's 60 and far under the 600/minute quota
+  for (let i = 0; i < batch.length; i += 10) {
+    const checks = await Promise.allSettled(
+      batch.slice(i, i + 10).map(async (url) => {
         const r = await google(tok, 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect', {
           inspectionUrl: url,
           siteUrl: process.env.GSC_SITE,
-        });
+        }, 20_000);
         const s = r.inspectionResult?.indexStatusResult ?? {};
         state.pages[url] = {
           verdict: String(s.verdict ?? 'VERDICT_UNSPECIFIED'),
@@ -118,9 +118,11 @@ export async function inspectSome(origin: string): Promise<IndexState> {
         };
       })
     );
+    failed += checks.filter((c) => c.status === 'rejected').length;
+  }
   for (const url of Object.keys(state.pages)) if (!urls.includes(url)) delete state.pages[url];
   state.cursor = (state.cursor + INSPECT_PER_RUN) % urls.length;
   state.updatedAt = new Date().toISOString();
   await putJson(INDEX, state);
-  return state;
+  return { state, failed };
 }

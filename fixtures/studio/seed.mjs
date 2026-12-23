@@ -95,13 +95,9 @@ function sampleInsights() {
         referrers: split([['', 0.45], ['l.instagram.com', 0.3], ['www.google.com', 0.15], ['instagram.com', 0.1]], views),
         countries: split([['US', 0.78], ['CA', 0.08], ['GB', 0.06], ['MX', 0.05]], views),
         devices: split([['mobile', 0.72], ['desktop', 0.25], ['tablet', 0.03]], views),
+        // the site only started counting videos 12 days ago
+        ...(i >= 28 ? { videos: split([['PROBLEMA.mp4', 0.12], ['SAYWHAT.mp4', 0.08], ['MM3.mp4', 0.04]], views) } : {}),
       },
-      videos: [
-        ['PROBLEMA.mp4', 40],
-        ['SAYWHAT.mp4', 26],
-        ['osamasonpreview.mp4', 90],
-        ['MM3.mp4', 12],
-      ].map(([file, n]) => ({ file, loads: Math.round(n * (0.6 + rand())), bytes: 0 })),
       // Google reports two days late
       ...(i < 38
         ? {

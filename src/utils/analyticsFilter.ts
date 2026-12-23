@@ -10,6 +10,9 @@ export interface PrivacySignals {
 
 export const optedOut = (n: PrivacySignals) => n.globalPrivacyControl === true || n.doNotTrack === '1';
 
+/** A watched video is reported as this made-up page; api/_lib/insights.ts splits it back out of the pages. */
+export const watchPath = (videoUrl: string) => `/watch/${videoUrl.split('/').pop()}`;
+
 /** The URL to report, or null when this view must not be counted. */
 export function reportableUrl(raw: string, signals: PrivacySignals): string | null {
   if (optedOut(signals)) return null;

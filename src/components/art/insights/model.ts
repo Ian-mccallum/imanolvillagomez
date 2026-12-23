@@ -37,10 +37,10 @@ export interface DaySnapshot {
     referrers: Count[];
     countries: Count[];
     devices: Count[];
+    /** watched videos by file name; days before the site counted them have none */
+    videos?: Count[];
   };
   search?: SearchDay;
-  /** loads per video file on videos.imanolvillagomez.com */
-  videos?: { file: string; loads: number; bytes: number }[];
 }
 
 export interface SourceState {
@@ -76,6 +76,16 @@ const merge = (lists: Count[][], n: number) => {
 
 const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 
+/**
+ * Where a day's visitors came from. Only a visitor's first view carries its source; Vercel counts them again
+ * under "no source" for every page or video after it. So "no source" is whoever the known sources leave over.
+ */
+const bySource = ({ visitors, referrers }: NonNullable<DaySnapshot['traffic']>) => {
+  const known = referrers.filter((r) => r.key);
+  const rest = visitors - known.reduce((n, r) => n + r.visitors, 0);
+  return rest > 0 ? [...known, { key: '', visitors: rest, views: rest }] : known;
+};
+
 /** Totals for the last `days` days ending `today`, the period before it, and one point per day. */
 export function aggregate(summary: InsightsSummary, range: Range, today = isoDay(Date.now())) {
   const days = RANGES[range];
@@ -99,7 +109,7 @@ export function aggregate(summary: InsightsSummary, range: Range, today = isoDay
     previousVisitors: first && first <= prevStart ? sum(before, 'visitors') : null,
     series,
     pages: merge(inRange.map((d) => d.traffic!.pages), 10),
-    referrers: merge(inRange.map((d) => d.traffic!.referrers), 8),
+    referrers: merge(inRange.map((d) => bySource(d.traffic!)), 8),
     countries: merge(inRange.map((d) => d.traffic!.countries), 8),
     devices: merge(inRange.map((d) => d.traffic!.devices), 4),
     /** history is shorter than the range */
@@ -142,18 +152,16 @@ export function aggregateSearch(summary: InsightsSummary, range: Range, today = 
   };
 }
 
-/** Video loads per file over the range, most watched first. */
+/** Watched videos over the range, most watched first; null until the first one is counted. */
 export function aggregateVideos(summary: InsightsSummary, range: Range, today = isoDay(Date.now())) {
-  const end = Date.parse(`${today}T00:00:00Z`);
-  const start = isoDay(end - (RANGES[range] - 1) * 86400e3);
-  const m = new Map<string, number>();
-  let any = false;
-  for (const d of summary.days)
-    if (d.date >= start && d.date <= today && d.videos) {
-      any = true;
-      for (const v of d.videos) m.set(v.file, (m.get(v.file) ?? 0) + v.loads);
-    }
-  return any ? [...m.entries()].map(([file, loads]) => ({ file, loads })).sort((a, b) => b.loads - a.loads) : null;
+  const start = isoDay(Date.parse(`${today}T00:00:00Z`) - (RANGES[range] - 1) * 86400e3);
+  const first = summary.days.find((d) => d.traffic?.videos?.length)?.date;
+  if (!first) return null;
+  const days = summary.days.filter((d) => d.date >= start && d.date <= today);
+  return {
+    rows: merge(days.map((d) => d.traffic?.videos ?? []), 10),
+    since: first > start ? first : null,
+  };
 }
 
 const COVERAGE: [RegExp, string][] = [

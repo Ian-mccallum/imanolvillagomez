@@ -6,6 +6,7 @@ import { formatVideoSongLocationCaptionFromMediaItem } from '@/utils/videoCaptio
 import { detectPlatform } from '@/utils/platform';
 import { useSwipeGesture } from '@/hooks/useSwipeGesture';
 import { preloadVideo, preloadImage } from '@/utils/preload';
+import { countVideo } from '@/utils/analytics';
 import { VideoPlayer } from './VideoPlayer';
 import { ImageViewer } from './ImageViewer';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -202,6 +203,14 @@ export const FullscreenModal = ({
       setHasError(false);
     }
   }, [currentItem]);
+  
+  // Three seconds on screen counts as watched; stepping past a video doesn't
+  const playing = isOpen && !isLoading && !hasError && currentItem?.type === 'video' ? currentItem.videoUrl : undefined;
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setTimeout(() => countVideo(playing), 3000);
+    return () => clearTimeout(timer);
+  }, [playing]);
   
   // Preload next and previous items
   useEffect(() => {

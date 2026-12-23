@@ -102,7 +102,7 @@ test('insights add up a range, compare with the period before, and fill empty da
   assert.equal(change(8, 4), 100);
   assert.equal(change(8, null), null);
   assert.equal(sourceName(''), 'Direct or unknown');
-  assert.deepEqual(sources(a.referrers).map((r) => [r.key, r.visitors]), [['Instagram', 3]]);
+  assert.deepEqual(sources(a.referrers).map((r) => [r.key, r.visitors]), [['Direct or unknown', 5], ['Instagram', 3]]);
   assert.equal(aggregate(summary, '30d', '2026-11-03').collectingSince, '2026-10-20');
   assert.equal(aggregate(summary, '30d', '2026-11-03').previousVisitors, null);
 });
@@ -422,13 +422,13 @@ test('visitor numbers: the first run saves every day Vercel still has, later run
     if (!by) asked.push([iso(since), iso(until)]);
     const data = [];
     for (let t = since; t <= until; t += DAY)
-      for (const [value, n] of by ? [['small', 1], ['big', 4], ['none', 0], ['Others', 2]] : [['', 5]])
+      for (const [value, n] of by ? [['small', 1], ['big', 4], ['none', 0], ['Others', 2], ...(by === 'requestPath' ? [['/watch/A.mp4', 1]] : [])] : [['', 5]])
         data.push({ timestamp: `${iso(t)}T00:00:00.000Z`, visitors: n, pageviews: n * 2, ...(by && { [by]: value }) });
     return Response.json({ data });
   };
   for (const k of [...objects.keys()]) if (k.startsWith('analytics/')) objects.delete(k);
   // numbers another source already saved for a day must survive
-  objects.set('analytics/daily/2026-12-20.json', JSON.stringify({ date: '2026-12-20', videos: [{ file: 'A.mp4', loads: 3, bytes: 0 }] }));
+  objects.set('analytics/daily/2026-12-20.json', JSON.stringify({ date: '2026-12-20', search: { clicks: 3, impressions: 9, position: 2, queries: [], pages: [] } }));
   process.env.VERCEL_ANALYTICS_TOKEN = 'fixture';
   const send = S3Client.prototype.send;
   try {
@@ -443,14 +443,17 @@ test('visitor numbers: the first run saves every day Vercel still has, later run
     const hiccup = await collect(now);
     assert.deepEqual([hiccup.sources.vercel.ok, hiccup.sources.vercel.error], [false, 'timeout']);
     assert.equal(hiccup.days.length, 31);
-    assert.deepEqual(hiccup.days.find((d) => d.date === '2026-12-20'), { date: '2026-12-20', videos: [{ file: 'A.mp4', loads: 3, bytes: 0 }] });
+    assert.deepEqual(hiccup.days.find((d) => d.date === '2026-12-20'), { date: '2026-12-20', search: { clicks: 3, impressions: 9, position: 2, queries: [], pages: [] } });
 
     const first = await collect(now);
     assert.deepEqual(first.sources.vercel, { ok: true, dataThrough: '2026-12-23' });
     assert.deepEqual([first.days.length, first.days[0].date], [31, '2026-11-23']);
     assert.deepEqual(first.days.at(-1).traffic.pages, [{ key: 'big', visitors: 4, views: 8 }, { key: 'small', visitors: 1, views: 2 }]);
+    // a watched video arrives as a made-up page: it is a video, not a page or a page view
+    assert.deepEqual(first.days.at(-1).traffic.videos, [{ key: 'A.mp4', visitors: 1, views: 2 }]);
+    assert.deepEqual([first.days.at(-1).traffic.visitors, first.days.at(-1).traffic.views], [5, 8]);
     assert.deepEqual(first.days.filter((d) => d.partial).map((d) => d.date), ['2026-12-23']);
-    assert.equal(first.days.find((d) => d.date === '2026-12-20').videos[0].loads, 3);
+    assert.equal(first.days.find((d) => d.date === '2026-12-20').search.clicks, 3);
     assert.equal(aggregate(first, '30d', '2026-12-23').visitors, 150);
 
     await collect(now + DAY);
@@ -601,27 +604,128 @@ test('edit drops and resends go into the normal queue; resend copies files insid
   assert.equal((await call('resend', { id, names: [] }, auth.token)).status, 400);
 });
 
-test('Cloudflare video loads group by file and ignore non-video paths; ranges add up', async () => {
+test('Google numbers: 90 days at first, only finished days, and a failed page check keeps the rest', async () => {
+  const { generateKeyPairSync } = await import('node:crypto');
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const { collect } = await server.ssrLoadModule('/api/_lib/insights.ts');
+  const now = Date.parse('2026-12-23T12:00:00Z');
   const realFetch = globalThis.fetch;
-  globalThis.fetch = async () =>
-    new Response(JSON.stringify({ data: { viewer: { zones: [{ httpRequestsAdaptiveGroups: [
-      { count: 5, sum: { edgeResponseBytes: 500 }, dimensions: { clientRequestPath: '/videos/PROBLEMA.mp4' } },
-      { count: 2, sum: { edgeResponseBytes: 50 }, dimensions: { clientRequestPath: '/videos/PROBLEMA.mp4' } },
-      { count: 9, sum: { edgeResponseBytes: 9 }, dimensions: { clientRequestPath: '/favicon.ico' } },
-      { count: 1, sum: { edgeResponseBytes: 10 }, dimensions: { clientRequestPath: '/videos/VIKING.mp4' } },
-    ] }] } } }));
+  const asked = [];
+  let clicks = 1;
+  let refuse = false;
+  let finished = '2026-12-22';
+  // recorded shape: totals have a row for every day, with 0 for quiet days and for days not finished yet
+  const days = ['2026-10-01', '2026-12-10', '2026-12-20'];
+  const empty = ['2026-12-21', '2026-12-22', '2026-12-23'];
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.includes('oauth2')) return Response.json({ access_token: 'x' });
+    if (url.endsWith('/sitemap.xml')) return new Response('<loc>https://www.imanolvillagomez.com/</loc><loc>https://www.imanolvillagomez.com/other</loc>');
+    if (url.includes('urlInspection'))
+      return init.body.includes('/other') ? new Response('{}', { status: 429 }) : Response.json({ inspectionResult: { indexStatusResult: { verdict: 'PASS', coverageState: 'Submitted and indexed' } } });
+    assert.match(url, /sc-domain%3Aimanolvillagomez\.com\/searchAnalytics\/query$/);
+    if (refuse) return new Response('{}', { status: 403 });
+    const q = JSON.parse(init.body);
+    asked.push([q.startDate, q.endDate, q.dimensions.join()]);
+    const by = q.dimensions[1];
+    const rows = days.flatMap((d) => (by ? [`${by} b`, `${by} a`] : ['']).map((v, i) => ({ keys: by ? [d, v] : [d], clicks: i ? 0 : clicks, impressions: 10, ctr: 0, position: 2.34 })));
+    if (!by) rows.push(...empty.map((d) => ({ keys: [d], clicks: 0, impressions: 0, ctr: 0, position: 0 })));
+    return Response.json({ rows, metadata: { firstIncompleteDate: finished } });
+  };
+  for (const k of [...objects.keys()]) if (k.startsWith('analytics/')) objects.delete(k);
+  process.env.GSC_SERVICE_ACCOUNT_JSON = JSON.stringify({ client_email: 'a@b', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
+  process.env.GSC_SITE = 'sc-domain:imanolvillagomez.com';
   try {
-    const { videoLoads } = await server.ssrLoadModule('/api/_lib/cloudflare.ts');
-    assert.deepEqual(await videoLoads('2026-11-05'), [{ file: 'PROBLEMA.mp4', loads: 7, bytes: 550 }, { file: 'VIKING.mp4', loads: 1, bytes: 10 }]);
-    globalThis.fetch = async () => new Response(JSON.stringify({ errors: [{ message: 'unknown field clientRequestPath' }] }));
-    await assert.rejects(videoLoads('2026-11-05'), /unknown field/);
+    const first = await collect(now);
+    assert.deepEqual(asked, [['2026-09-24', '2026-12-23', 'date'], ['2026-09-24', '2026-12-23', 'date,query'], ['2026-09-24', '2026-12-23', 'date,page']]);
+    assert.deepEqual(first.days.map((d) => d.date), [...days, '2026-12-21'], 'a day Google has not finished is not a zero');
+    assert.deepEqual(first.days[3].search, { clicks: 0, impressions: 0, position: null, queries: [], pages: [] });
+    assert.deepEqual(first.days[2].search, {
+      clicks: 1, impressions: 10, position: 2.3,
+      queries: [{ key: 'query b', clicks: 1, impressions: 10, position: 2.3 }, { key: 'query a', clicks: 0, impressions: 10, position: 2.3 }],
+      pages: [{ key: 'page b', clicks: 1, impressions: 10, position: 2.3 }, { key: 'page a', clicks: 0, impressions: 10, position: 2.3 }],
+    });
+    assert.deepEqual(first.sources.gsc, { ok: true, dataThrough: '2026-12-21', error: 'page check: 1 failed' });
+    assert.deepEqual(Object.values(first.index.pages).map((p) => p.verdict), ['PASS'], 'the page that worked is kept');
+    // Google corrects days late, however old they are; days it didn't change are not written again
+    clicks = 7;
+    assert.deepEqual((await collect(now)).days.map((d) => d.search.clicks), [7, 7, 7, 0]);
+    finished = '2026-12-23';
+    assert.equal((await collect(now)).sources.gsc.dataThrough, '2026-12-22');
+    objects.set('analytics/daily/2026-12-10.json', JSON.stringify({ date: '2026-12-10', untouched: true }));
+    assert.equal((await collect(now)).days[1].untouched, true);
+    refuse = true;
+    const failed = await collect(now);
+    assert.deepEqual(failed.sources.gsc, { ok: false, connected: true, error: 'Search Console 403', dataThrough: '2026-12-22' });
+    assert.equal(failed.days.length, 5);
   } finally {
     globalThis.fetch = realFetch;
+    delete process.env.GSC_SERVICE_ACCOUNT_JSON;
+    delete process.env.GSC_SITE;
+    for (const k of [...objects.keys()]) if (k.startsWith('analytics/')) objects.delete(k);
   }
+});
+
+test('someone from Instagram who opens more pages or a video is not also counted as "Direct"', () => {
+  const day = (date, visitors, referrers) => ({ date, traffic: { visitors, views: 9, pages: [], countries: [], devices: [], referrers: referrers.map(([key, n]) => ({ key, visitors: n, views: n })) } });
+  // Vercel's real answers: one visitor under both, then three visitors who all had a source, then two unknown
+  const days = [day('2026-12-05', 1, [['', 1], ['l.instagram.com', 1]]), day('2026-12-10', 3, [['', 1], ['l.instagram.com', 1], ['m.facebook.com', 2]]), day('2026-12-15', 4, [['', 4], ['l.instagram.com', 2]])];
+  const from = sources(aggregate({ days, sources: {} }, '30d', '2026-12-23').referrers);
+  assert.deepEqual(from.map((r) => [r.key, r.visitors]), [['Instagram', 4], ['Facebook', 2], ['Direct or unknown', 2]]);
+});
+
+test('watched videos add up over a range and say when counting began', async () => {
   const { aggregateVideos } = await server.ssrLoadModule('/src/components/art/insights/model.ts');
-  const v = aggregateVideos({ days: [{ date: '2026-11-02', videos: [{ file: 'A.mp4', loads: 3 }] }, { date: '2026-11-03', videos: [{ file: 'A.mp4', loads: 2 }, { file: 'B.mp4', loads: 9 }] }] }, '7d', '2026-11-03');
-  assert.deepEqual(v, [{ file: 'B.mp4', loads: 9 }, { file: 'A.mp4', loads: 5 }]);
-  assert.equal(aggregateVideos({ days: [] }, '7d', '2026-11-03'), null);
+  const day = (date, videos) => ({ date, traffic: { videos: videos?.map(([key, views]) => ({ key, views, visitors: 1 })) } });
+  const days = [day('2026-10-01'), day('2026-11-02', [['A.mp4', 3]]), day('2026-11-03', [['A.mp4', 2], ['B.mp4', 9]])];
+  const week = aggregateVideos({ days }, '7d', '2026-11-03');
+  assert.deepEqual(week.rows.map((r) => [r.key, r.views]), [['B.mp4', 9], ['A.mp4', 5]]);
+  assert.equal(week.since, '2026-11-02');
+  assert.deepEqual(aggregateVideos({ days }, '7d', '2026-11-20'), { rows: [], since: null });
+  assert.equal(aggregateVideos({ days: [day('2026-10-01'), day('2026-10-02', [])] }, '7d', '2026-11-03'), null);
+});
+
+test('a watched video is reported once as itself, and the pages after it stay pages', async () => {
+  const site = 'https://www.imanolvillagomez.com';
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const visit = async (host, nav, loadScriptFirst) => {
+    const sent = [];
+    const here = { href: `https://${host}/work/videos`, hostname: host };
+    globalThis.location = here;
+    globalThis.window = { location: here };
+    globalThis.document = { head: { querySelector: () => null, appendChild() {} }, createElement: () => ({ dataset: {} }) };
+    Object.defineProperty(globalThis, 'navigator', { value: nav, configurable: true });
+    server.moduleGraph.invalidateAll();
+    const { startAnalytics, countVideo } = await server.ssrLoadModule('/src/utils/analytics.ts');
+    // like Vercel's own script: runs what was queued, then reports the page; a `path` would stick
+    let hook, stuck;
+    const view = () => sent.push(hook({ type: 'pageview', url: stuck ? new URL(stuck, here.href).href : here.href })?.url);
+    const run = (type, arg) => (type === 'beforeSend' ? (hook = arg) : ((stuck = arg.path ?? stuck), view()));
+    const script = () => {
+      if (!window.va) return;
+      const queued = window.vaq ?? [];
+      window.va = run;
+      queued.forEach(([type, arg]) => run(type, arg));
+      view();
+    };
+    startAnalytics();
+    if (loadScriptFirst) script();
+    countVideo('https://videos.imanolvillagomez.com/videos/PROBLEMA.mp4');
+    if (!loadScriptFirst) script();
+    here.href = `https://${host}/about`;
+    if (hook) view();
+    return sent;
+  };
+  try {
+    const video = `${site}/watch/PROBLEMA.mp4`;
+    assert.deepEqual(await visit('www.imanolvillagomez.com', {}, true), [`${site}/work/videos`, video, `${site}/about`]);
+    assert.deepEqual(await visit('www.imanolvillagomez.com', {}, false), [video, `${site}/work/videos`, `${site}/about`]);
+    assert.deepEqual(await visit('www.imanolvillagomez.com', { doNotTrack: '1' }, true), []);
+    assert.deepEqual(await visit('studio.imanolvillagomez.com', {}, true), []);
+  } finally {
+    for (const k of ['location', 'window', 'document']) delete globalThis[k];
+    Object.defineProperty(globalThis, 'navigator', had);
+  }
 });
 
 test('deployed API imports resolve under native Node ESM without Vite', async () => {

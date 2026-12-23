@@ -199,7 +199,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         connected: {
           vercel: !!process.env.VERCEL_ANALYTICS_TOKEN,
           gsc: !!process.env.GSC_SERVICE_ACCOUNT_JSON && !!process.env.GSC_SITE,
-          cloudflare: !!process.env.CF_ANALYTICS_TOKEN && !!process.env.CF_ZONE_ID,
         },
       });
     }

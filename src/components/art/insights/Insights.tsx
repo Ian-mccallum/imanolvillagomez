@@ -72,7 +72,7 @@ function Bars({
   const max = Math.max(1, ...rows.map((r) => r[unit]));
   return (
     <ol className="studio-bars">
-      {rows.map((r) => (
+      {[...rows].sort((x, y) => y[unit] - x[unit]).map((r) => (
         <li key={r.key}>
           <span className="studio-bar-label">{name(r.key)}</span>
           <span className="studio-bar-value">{fmt.format(r[unit])}</span>
@@ -111,16 +111,8 @@ function RankList({
   );
 }
 
-/** Which videos people load, from Cloudflare; titles come from the site manifest. */
-function VideoCard({
-  summary,
-  range,
-  connected,
-}: {
-  summary: InsightsSummary | null;
-  range: Range;
-  connected: boolean;
-}) {
+/** Which videos people watch, counted by the site itself; titles come from the site manifest. */
+function VideoCard({ summary, range }: { summary: InsightsSummary | null; range: Range }) {
   const [titles, setTitles] = useState<Record<string, string>>({});
   useEffect(() => {
     fetch('/site-manifest.json')
@@ -137,23 +129,22 @@ function VideoCard({
       <h2>Which videos people watch</h2>
       {videos ? (
         <>
-          <RankList
-            rows={videos.slice(0, 10).map((v) => ({
-              key: v.file,
-              label: titles[v.file] ?? v.file.replace(/\.mp4$/, ''),
-              value: v.loads,
-            }))}
+          {videos.since && (
+            <p className="studio-muted">Counting since {dayLabel(videos.since)}.</p>
+          )}
+          <Bars
+            rows={videos.rows}
+            name={(file) => titles[file] ?? file.replace(/\.mp4$/, '')}
+            unit="views"
           />
           <p className="studio-muted studio-fineprint">
-            Counted as video loads, so one viewing can count a few times. Good for comparing videos,
-            not exact plays.
+            Counts each time someone keeps a video open for 3 seconds or more. The home page
+            background doesn't count.
           </p>
         </>
       ) : (
         <p className="studio-muted">
-          {connected
-            ? 'Video numbers arrive with the next daily update.'
-            : 'Ian is connecting video numbers. Nothing for you to do.'}
+          No videos counted yet. When someone watches one, it shows up here after the next update.
         </p>
       )}
     </article>
@@ -227,6 +218,10 @@ function GoogleCards({
                   note: q.clicks ? `${fmt.format(q.clicks)} clicked` : undefined,
                 }))}
             />
+            <p className="studio-muted studio-fineprint">
+              How often you showed up for each search. Google leaves out rare searches, so these
+              don't add up to the total.
+            </p>
           </>
         ) : (
           <p className="studio-muted">The first Google numbers arrive within a few days.</p>
@@ -249,6 +244,11 @@ function GoogleCards({
             </ul>
           ) : (
             <p className="studio-muted">Every page checked so far is listed. Nothing to fix.</p>
+          )}
+          {state?.ok && state.error && (
+            <p className="studio-muted studio-fineprint">
+              The latest check didn't finish, so this may be out of date.
+            </p>
           )}
         </article>
       )}
@@ -462,7 +462,7 @@ export default function Insights({
       {data && <GoogleCards summary={summary} range={range} connected={!!data.connected.gsc} />}
       {data && (
         <div className="studio-cards">
-          <VideoCard summary={summary} range={range} connected={!!data.connected.cloudflare} />
+          <VideoCard summary={summary} range={range} />
         </div>
       )}
     </section>
