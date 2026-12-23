@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { mediaKind } from './mediaPreview';
 import { recoverImagePreview } from './imageDecoders';
 
@@ -25,9 +25,9 @@ const mb = (n: number) =>
 const inputCls = 'studio-tile-input';
 
 /**
- * One scrapbook tile. A dark veil lifts as bytes land. Underneath: a name for
- * this one (falls back to its folder's) and optional instructions for just it.
- * The corner square selects it for moving into a folder.
+ * One scrapbook tile. A dark veil lifts as bytes land. Its number is its place on
+ * the site; Add a note gives just this one a name or instructions. The corner
+ * square selects it for moving into a folder, or numbers it in "Put in order".
  */
 export const Tile = forwardRef<
   HTMLElement,
@@ -38,14 +38,31 @@ export const Tile = forwardRef<
     selected: boolean;
     /** true while anything is selected — a tap on the picture toggles it */
     selecting: boolean;
+    /** "Put in order" is on: a tap gives this one the next number */
+    ordering: boolean;
+    /** where it goes on the site within its artist, from 1; 0 shows no number */
+    place: number;
     /** the folder's name, shown faded when this one has none of its own */
     inherit: string;
     onRemove: () => void;
     onSelect: () => void;
     onChange: (patch: Partial<Pick<Item, 'label' | 'note'>>) => void;
   }
->(({ item, index, busy, selected, selecting, inherit, onRemove, onSelect, onChange }, ref) => {
-  const [noteOpen, setNoteOpen] = useState(!!item.note);
+>((props, ref) => {
+  const {
+    item,
+    index,
+    busy,
+    selected,
+    selecting,
+    ordering,
+    place,
+    inherit,
+    onRemove,
+    onSelect,
+    onChange,
+  } = props;
+  const [noteOpen, setNoteOpen] = useState(!!(item.note || item.label));
   const k = mediaKind(item.file);
   const [preview, setPreview] = useState<'loading' | 'ready' | 'unavailable'>(
     k === 'other' ? 'unavailable' : 'loading'
@@ -107,9 +124,9 @@ export const Tile = forwardRef<
       }}
       whileHover={busy ? undefined : { rotate: 0, scale: 1.025, zIndex: 2 }}
       transition={SPRING}
-      className={`studio-tile group relative mb-3 overflow-hidden md:mb-4${selected ? ' is-selected' : ''}`}
+      className={`studio-tile group relative mb-3 overflow-hidden md:mb-4${selected ? ' is-selected' : ''}${ordering ? ' is-ordering' : ''}`}
     >
-      <div className="relative" onClick={selecting && !busy ? onSelect : undefined}>
+      <div className="relative" onClick={(selecting || ordering) && !busy ? onSelect : undefined}>
         <div className={`studio-media-preview ${preview !== 'ready' ? 'has-placeholder' : ''}`}>
           {preview === 'unavailable' ? (
             <div className="studio-preview-fallback">
@@ -165,7 +182,8 @@ export const Tile = forwardRef<
         )}
 
         <figcaption className="studio-tile-caption pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2">
-          <span className="truncate">{item.file.name}</span>
+          {place > 0 && !ordering && <span className="studio-tile-place">{place}</span>}
+          <span className="min-w-0 flex-1 truncate">{item.file.name}</span>
           <span className="shrink-0 tabular-nums">
             {busy && !done ? `${Math.floor(p * 100)}` : mb(item.file.size)}
           </span>
@@ -175,53 +193,55 @@ export const Tile = forwardRef<
         )}
       </div>
 
-      {/* name + instructions for just this one */}
-      <div className="studio-tile-meta">
-        <input
-          value={item.label}
-          onChange={(e) => onChange({ label: e.target.value })}
-          disabled={busy}
-          placeholder={inherit || 'name'}
-          aria-label={`name for ${item.file.name}`}
-          className={inputCls}
-        />
-        <AnimatePresence initial={false}>
+      {/* a name or instructions for just this one; most files need neither */}
+      {!ordering && (noteOpen || !busy) && (
+        <div className="studio-tile-meta">
           {noteOpen ? (
-            <motion.textarea
-              key="note"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              autoFocus={!item.note}
-              value={item.note}
-              onChange={(e) => onChange({ note: e.target.value })}
-              onBlur={() => !item.note.trim() && setNoteOpen(false)}
-              disabled={busy}
-              rows={2}
-              placeholder="instructions for just this one"
-              aria-label={`instructions for ${item.file.name}`}
-              className={`${inputCls} studio-tile-note`}
-            />
+            <>
+              <input
+                value={item.label}
+                onChange={(e) => onChange({ label: e.target.value })}
+                disabled={busy}
+                autoFocus={!item.label && !item.note}
+                placeholder={inherit || 'Artist or title'}
+                aria-label={`name for ${item.file.name}`}
+                className={inputCls}
+              />
+              <textarea
+                value={item.note}
+                onChange={(e) => onChange({ note: e.target.value })}
+                disabled={busy}
+                rows={2}
+                placeholder="Instructions for this one"
+                aria-label={`instructions for ${item.file.name}`}
+                className={`${inputCls} studio-tile-note`}
+              />
+            </>
           ) : (
-            !busy && (
-              <button type="button" onClick={() => setNoteOpen(true)} className="studio-tile-add">
-                + instructions
-              </button>
-            )
+            <button type="button" onClick={() => setNoteOpen(true)} className="studio-tile-add">
+              Add a note
+            </button>
           )}
-        </AnimatePresence>
-      </div>
+        </div>
+      )}
 
       {!busy && (
         <button
           type="button"
-          aria-label={`${selected ? 'deselect' : 'select'} ${item.file.name}`}
+          aria-label={
+            ordering
+              ? selected
+                ? `${item.file.name} is number ${place}. Take it out of the order`
+                : `Make ${item.file.name} next`
+              : `${selected ? 'deselect' : 'select'} ${item.file.name}`
+          }
           aria-pressed={selected}
           onClick={onSelect}
-          className={`studio-tile-control absolute left-1.5 top-1.5 flex items-center justify-center transition-opacity md:group-hover:opacity-100 ${selected || selecting ? 'opacity-100' : 'opacity-100 md:opacity-0'}`}
+          className={`studio-tile-control absolute left-1.5 top-1.5 flex items-center justify-center transition-opacity md:group-hover:opacity-100 ${selected || selecting || ordering ? 'opacity-100' : 'opacity-100 md:opacity-0'}`}
         >
           <span className={`studio-tile-check${selected ? ' is-on' : ''}`}>
-            {selected && (
+            {selected && ordering && place}
+            {selected && !ordering && (
               <svg
                 width="12"
                 height="12"
@@ -240,7 +260,7 @@ export const Tile = forwardRef<
         </button>
       )}
 
-      {!busy && (
+      {!busy && !ordering && (
         <button
           type="button"
           aria-label={`remove ${item.file.name}`}

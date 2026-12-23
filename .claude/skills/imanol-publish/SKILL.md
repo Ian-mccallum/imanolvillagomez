@@ -183,8 +183,10 @@ which makes correct data look wrong on screen.
    (`src/assets/posters/`). Commit those with the rest; they're what visitors load. Check
    its output for "skipped" or "no grid still" warnings.
 
-3. Commit and push (only when asked). Then confirm the deploy actually served the new
-   files — a green build doesn't prove the assets are reachable:
+3. When asked to ship, commit on a branch and open a pull request; merging it to `main` is
+   what publishes. (In a /studio drop run, leave git alone: the runner commits and pushes.)
+   Then confirm the deploy actually served the new files — a green build doesn't prove the
+   assets are reachable:
 
    ```bash
    curl -s -o /dev/null -w "%{http_code}\n" https://www.imanolvillagomez.com/images/<new-photo>.jpg

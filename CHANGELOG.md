@@ -9,6 +9,28 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## 2026-12-23
+
+### Changed
+
+- **Studio opens on Home.** Drops that need Imanol come first, each with one next
+  step. The tabs are now Home, Add work, Library and Insights; Help moved to the top bar.
+- **Put in order.** Tap photos first to last instead of writing "1st, 2nd, 3rd" in the
+  notes. The order goes to the runner with the drop, and new work goes to the top unless
+  he chooses Anywhere.
+- **Less to fill in.** One Add a note button per file, no title question when every
+  artist is named, and plainer words throughout. "Same as last" is gone: it copied the
+  previous artist's title onto a new drop.
+
+### Fixed
+
+- Home no longer sounds caught up when drops could not be loaded.
+
+### Added
+
+- Agent guidance and checks: `PRODUCT.md`, `AGENTS.md`, `npm run verify`, and a CI
+  workflow that runs it on every pull request.
+
 ## 2026-11-23
 
 ### Added

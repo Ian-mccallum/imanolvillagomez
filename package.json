@@ -8,6 +8,8 @@
     "vercel-build": "./vercel-build.sh",
     "build": "node scripts/prepare-media.mjs && tsc && vite build && node scripts/build-manifest.mjs",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
+    "lint:studio": "eslint src/components/art src/pages/StudioPage.tsx api --ext ts,tsx --report-unused-disable-directives --max-warnings 1",
+    "verify": "npm run type-check && npm run test:site && npm run test:studio && npm run lint:studio",
     "preview": "vite preview",
     "format": "prettier --write \"src/**/*.{ts,tsx,css,md}\"",
     "type-check": "tsc --noEmit",

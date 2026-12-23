@@ -8,6 +8,7 @@ Documentation for the NOL (Imanol) videography portfolio site.
 |-----|---------|
 | `imanol-publish` skill (`.claude/skills/imanol-publish/`) | **Start here for new work** — one command for video → R2, plus photos, ordering, deploy |
 | [Upload new work](./upload-new-work.md) | Longhand background behind the skill — videos (R2), photos, git policy, scripts |
+| [PRODUCT.md](../PRODUCT.md), [AGENTS.md](../AGENTS.md) | What this is and must not do; how agents work and prove changes here |
 | [Getting started](./getting-started.md) | Dev environment and first run |
 | [Project structure](./project-structure.md) | Repo layout |
 | [Architecture](./architecture.md) | System design |

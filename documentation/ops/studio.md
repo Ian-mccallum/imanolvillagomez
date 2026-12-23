@@ -8,18 +8,26 @@ pushes a Vercel preview. Nothing reaches `main` until Imanol explicitly confirms
 
 ## For Imanol
 
-1. Sign in with the existing password or a saved passkey. The workspace opens
-   directly; **How it works → Try a practice drop** offers an optional local tour.
-2. **Choose files** or **Choose folder** (or Cmd/Ctrl+0). Each folder becomes a
-   group with its own name and instructions. Add notes to individual files too.
-3. **Review & send** opens the title, city, placement and instructions. Keep the
-   page open until the upload finishes. Limit: 200 files per drop, 5 GB per file.
-4. **Your drops** shows the latest 40 drops, with search and filters for work
-   needing attention, in progress, or live. Answer questions inline, retry a
-   failed drop without re-uploading, or request preview changes.
+1. Sign in with the existing password or a saved passkey. The Studio opens on
+   **Home**: drops that need you come first, then what is on its way, then what is
+   on your website. **Help → Try a practice drop** offers an optional local tour.
+2. **Add work → Choose files** or **Choose folder** (or Cmd/Ctrl+0). Tap **Put in
+   order**, then tap the photos first to last. Each file shows its place, and that is
+   the order on the site. Each folder becomes an artist with its own name and
+   instructions; **Add a note** is there for a single file.
+3. **Review & send** asks for the artist and city. New work goes to the top of the
+   page unless you choose **Anywhere**. Keep the page open until the upload
+   finishes. Limit: 200 files per drop, 5 GB per file.
+4. Home shows one next step per drop: open the preview, answer a question, or try
+   again without re-uploading. **On your website** has search over the latest 40 drops.
 5. Open the preview, choose **Publish to website**, then **Yes, publish this
    version**. Changes requested through **Needs changes** return to the queue
    and require a new preview approval.
+
+`request.json` carries `ordered: true` when the page sent the files in the order
+Imanol sees. The runner then tells the AI to keep that order inside each artist's
+block and not to ask about it; his written instructions still win. Drops without the
+field behave as before.
 
 Unsent work is saved on that device when browser storage is available. Drafts
 belong to their website address: a draft at `www` does not move to the studio

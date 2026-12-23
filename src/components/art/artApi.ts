@@ -150,6 +150,7 @@ export const submit = (body: {
   placement: 'top' | 'anywhere';
   note: string;
   files: ArtFile[];
+  ordered: boolean;
   groups: ArtGroup[];
   /** file name → thumbnail key, for thumbnails that uploaded */
   thumbs?: Record<string, string>;

@@ -57,6 +57,8 @@ newWork/*
 # Adding a real new top-level directory to the project? Add a matching !/name/ line.
 /*/
 !/.claude/
+!/.github/
+!/.harness/
 !/api/
 !/.cursor/
 !/documentation/
@@ -68,6 +70,11 @@ newWork/*
 !/scripts/
 !/src/
 !/template/
+
+# Agent notes stay on Ian's machine (this repo is public); only the shared profile and review checks are committed.
+/.harness/*
+!/.harness/profile
+!/.harness/review.md
 
 # Same reasoning for loose media dropped at the root rather than in a folder.
 /*.zip

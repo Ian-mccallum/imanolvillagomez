@@ -194,14 +194,21 @@
 .studio-header-status.is-problem::before {
   animation: none;
 }
+.studio-help-link,
 .studio-website-link {
   height: 36px;
   padding: 0 12px;
   border-radius: var(--st-r-sm);
 }
+.studio-help-link:hover,
 .studio-website-link:hover {
   background: rgba(255, 255, 255, 0.05);
   text-decoration: none;
+}
+
+.studio-help-link[aria-current] {
+  color: var(--st-text);
+  background: rgba(255, 255, 255, 0.07);
 }
 
 /* account menu */
@@ -1376,6 +1383,40 @@
 .studio-tile-caption > span:last-child {
   color: rgba(255, 255, 255, 0.75);
 }
+.studio-tile-place {
+  flex-shrink: 0;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--st-text);
+  color: var(--st-bg);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 24px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* putting in order: the whole tile is the target, the corner shows its number */
+.studio-tile.is-ordering {
+  cursor: pointer;
+}
+.studio-tile.is-ordering .studio-media-preview {
+  pointer-events: none;
+}
+.studio-tile.is-ordering .studio-tile-control {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+}
+.studio-tile.is-ordering .studio-tile-check {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 .studio-tile-meta {
   padding: 6px 8px 8px;
   border-top: 1px solid var(--st-line);
@@ -2269,6 +2310,9 @@
   .studio-website-link {
     display: none;
   }
+  .studio-help-link {
+    height: 44px;
+  }
   .studio-header-status {
     max-width: 150px;
     height: 26px;
@@ -2400,7 +2444,11 @@
     font-size: 16px;
   }
   .studio-room .studio-tile-input {
+    min-height: 44px;
     font-size: 16px;
+  }
+  .studio-tile-add {
+    min-height: 44px;
   }
 
   .studio-drop {
@@ -3018,6 +3066,14 @@ button.studio-lib-row:hover {
   color: var(--st-accent-text);
   font-size: 11px;
   font-weight: 600;
+}
+.studio-draft-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
 }
 .studio-drop-card-next {
   color: var(--st-text-2);

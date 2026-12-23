@@ -28,6 +28,7 @@ import { WorkspaceHeader, StudioHelp } from '@/components/art/Workspace';
 import { useHashRoute, type StudioView } from '@/components/art/route';
 import { makeThumb } from '@/components/art/thumbs';
 import {
+  arrange,
   fileProblem,
   formatBytes,
   needsAttention,
@@ -484,45 +485,49 @@ const Add = ({ onFiles, onFolder }: { onFiles: () => void; onFolder: () => void 
   );
 };
 
-/** One upload canvas; detailed guidance lives in Help. */
-const DropWord = ({
-  onFiles,
-  onFolder,
-  onArtist,
-}: {
+interface UploadActions {
   onFiles: () => void;
   onFolder: () => void;
   onArtist: () => void;
-}) => {
-  useAddShortcut(onFiles);
+}
+
+/** The add-work box, on Home when nothing is waiting and on Add work. */
+const UploadTarget = ({ onFiles, onFolder, onArtist }: UploadActions) => (
+  <div className="studio-upload-target">
+    <div className="studio-file-mark" aria-hidden>
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.3">
+        <path d="M13 6h15l8 8v28H13zM28 6v9h8M19 28h11M24.5 22.5v11" />
+      </svg>
+    </div>
+    <h2>Add photos and videos</h2>
+    <p>
+      <span className="hidden md:inline">Drop them anywhere on this page. </span>
+      You’ll see a preview before anything goes live.
+    </p>
+    <div className="studio-actions">
+      <button className="studio-button studio-button-primary" onClick={onFiles}>
+        Choose files
+      </button>
+      <button className="studio-button" onClick={onFolder}>
+        Choose folder
+      </button>
+    </div>
+    <button className="studio-text-link studio-upload-artist" onClick={onArtist}>
+      More than one artist? <span>Send them together</span>
+    </button>
+    <p className="studio-upload-limit">200 files per drop · 5 GB per file</p>
+  </div>
+);
+
+/** The empty Add work page; detailed guidance lives in Help. */
+const DropWord = (actions: UploadActions) => {
+  useAddShortcut(actions.onFiles);
   return (
     <section className="studio-upload-empty">
       <div className="studio-page-heading">
-        <h1>New drop</h1>
-        <p>Add work to your website.</p>
+        <h1>Add work</h1>
       </div>
-      <div className="studio-upload-target">
-        <div className="studio-file-mark" aria-hidden>
-          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.3">
-            <path d="M13 6h15l8 8v28H13zM28 6v9h8M19 28h11M24.5 22.5v11" />
-          </svg>
-        </div>
-        <h2>Drop files here</h2>
-        <p>Photos, videos, ZIPs. Folders stay together.</p>
-        <div className="studio-actions">
-          <button className="studio-button studio-button-primary" onClick={onFiles}>
-            Choose files
-          </button>
-          <button className="studio-button" onClick={onFolder}>
-            Choose folder
-          </button>
-        </div>
-        <button className="studio-text-link studio-upload-artist" onClick={onArtist}>
-          More than one artist? <span>+ Add artist</span>
-        </button>
-        <p className="studio-upload-limit">200 files per drop · 5 GB per file</p>
-      </div>
-      <p className="studio-upload-footnote">You’ll review a preview before anything goes live.</p>
+      <UploadTarget {...actions} />
     </section>
   );
 };
@@ -640,12 +645,14 @@ const Room = ({
   const [items, setItems] = useState<Item[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  /** "Put in order": taps number the files instead of selecting them (`selected` keeps tap order) */
+  const [ordering, setOrdering] = useState(false);
   const [newFolder, setNewFolder] = useState('');
   const [drag, setDrag] = useState(false);
   const [phase, setPhase] = useState<Phase>('idle');
   const [title, setTitle] = useState('');
   const [city, setCity] = useState('');
-  const [placement, setPlacement] = useState<'top' | 'anywhere'>('anywhere');
+  const [placement, setPlacement] = useState<'top' | 'anywhere'>('top');
   const [note, setNote] = useState('');
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [requests, setRequests] = useState<api.ArtRequest[]>([]);
@@ -862,12 +869,21 @@ const Room = ({
     };
   }, [add]);
 
+  const stopSelecting = useCallback(() => {
+    setSelected(new Set());
+    setOrdering(false);
+  }, []);
+  const saveOrder = () => {
+    setItems((cur) => arrange(cur, selected));
+    stopSelecting();
+  };
+
   // esc lets go of the selection
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && setSelected(new Set());
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && stopSelecting();
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, []);
+  }, [stopSelecting]);
 
   const remove = (id: string) =>
     setItems((cur) => {
@@ -937,7 +953,8 @@ const Room = ({
     setTitle('');
     setCity('');
     setNote('');
-    setPlacement('anywhere');
+    setPlacement('top');
+    stopSelecting();
     setPhase('idle');
     if (!practice) clearDraft();
   };
@@ -973,7 +990,7 @@ const Room = ({
       })),
     };
     setRequests((r) => [req, ...r]);
-    setView('drops');
+    changeView('drops');
     setPhase('sent');
     onTour?.('sent');
     setTimeout(reset, 1900);
@@ -995,7 +1012,7 @@ const Room = ({
     }
     setUploadError('');
     setPhase('sending');
-    setSelected(new Set());
+    stopSelecting();
     setItems((cur) => cur.map((i) => ({ ...i, loaded: 0 })));
     if (practice) return sendPractice();
     try {
@@ -1052,6 +1069,7 @@ const Room = ({
         city,
         placement,
         note,
+        ordered: true,
         files: uploads.map(({ url: _url, thumbUrl: _t, thumbKey: _k, ...f }, n) => ({
           ...f,
           label: items[n].label.trim(),
@@ -1067,7 +1085,7 @@ const Room = ({
           })),
       });
       setRequests((r) => [req, ...r]);
-      setView('drops');
+      changeView('drops');
       setPhase('sent');
       setTimeout(reset, 1900);
     } catch (e) {
@@ -1144,6 +1162,14 @@ const Room = ({
   const persistDraft = async () => {
     if (practice || !items.length) return true;
     return (await saveDraft({ items, groups, title, city, placement, note })) !== undefined;
+  };
+  const uploadActions: UploadActions = {
+    onFiles: () => pickFiles(),
+    onFolder: () => folderPicker.current?.click(),
+    onArtist: () => {
+      addArtist();
+      setView('upload');
+    },
   };
   const updateRequest = (r: api.ArtRequest) => {
     setRequests((cur) =>
@@ -1246,11 +1272,7 @@ const Room = ({
               }}
               className="relative"
             >
-              <DropWord
-                onFiles={() => pickFiles()}
-                onFolder={() => folderPicker.current?.click()}
-                onArtist={addArtist}
-              />
+              <DropWord {...uploadActions} />
             </motion.div>
           ) : (
             <motion.div
@@ -1261,14 +1283,30 @@ const Room = ({
             >
               <div className="studio-canvas-bar">
                 <p className="studio-muted">
-                  {groups.length > 1
-                    ? 'Artists appear on your site in this order, top first.'
-                    : 'Sending more than one artist? Give each one a section.'}
+                  {ordering
+                    ? 'Tap your photos in the order you want them. Tap again to undo one.'
+                    : items.length > 1
+                      ? `They go on your site in this order${groups.length > 1 ? ', top artist first' : ''}.`
+                      : ''}
                 </p>
-                {!locked && (
-                  <button type="button" className="studio-button" onClick={addArtist}>
-                    <span aria-hidden>+</span> Add artist
-                  </button>
+                {!locked && !ordering && (
+                  <div className="studio-actions">
+                    {sections.some((s) => s.list.length > 1) && (
+                      <button
+                        type="button"
+                        className="studio-button"
+                        onClick={() => {
+                          setSelected(new Set());
+                          setOrdering(true);
+                        }}
+                      >
+                        Put in order
+                      </button>
+                    )}
+                    <button type="button" className="studio-button" onClick={addArtist}>
+                      <span aria-hidden>+</span> Add artist
+                    </button>
+                  </div>
                 )}
               </div>
               {sections.map(({ g, list }, si) => {
@@ -1276,6 +1314,9 @@ const Room = ({
                   list.filter((_, i) => i % cols === c)
                 );
                 const gi = g ? groups.indexOf(g) : -1;
+                const tapped = ordering
+                  ? [...selected].filter((id) => list.some((i) => i.id === id))
+                  : [];
                 return (
                   <motion.section
                     key={g?.id ?? 'loose'}
@@ -1387,6 +1428,14 @@ const Room = ({
                                   busy={locked}
                                   selected={selected.has(it.id)}
                                   selecting={selecting}
+                                  ordering={ordering}
+                                  place={
+                                    ordering
+                                      ? tapped.indexOf(it.id) + 1
+                                      : list.length > 1
+                                        ? list.indexOf(it) + 1
+                                        : 0
+                                  }
                                   inherit={g?.name ?? ''}
                                   onRemove={() => remove(it.id)}
                                   onSelect={() => toggle(it.id)}
@@ -1454,6 +1503,33 @@ const Room = ({
                     <motion.span>{pctText}</motion.span>%
                   </span>
                   <progress max={Math.max(total, 1)} value={loaded} aria-label="Upload progress" />
+                </motion.div>
+              ) : ordering ? (
+                <motion.div
+                  key="order"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -20 }}
+                  className="studio-dock-select"
+                >
+                  <span className="studio-dock-count is-accent flex-1" role="status">
+                    <strong>{selected.size}</strong> of {items.length} in order
+                  </span>
+                  <button
+                    type="button"
+                    className="studio-button studio-button-ghost"
+                    onClick={stopSelecting}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="studio-button studio-button-primary"
+                    disabled={!selected.size}
+                    onClick={saveOrder}
+                  >
+                    Save order
+                  </button>
                 </motion.div>
               ) : selecting ? (
                 <motion.div
@@ -1523,14 +1599,9 @@ const Room = ({
                     onClick={() => setDetailsOpen(true)}
                     className="studio-dock-title min-w-0 flex-1 truncate text-left"
                   >
-                    {title ? `${title}${city ? ` · ${city}` : ''}` : 'Add a title and instructions'}
+                    {title ? `${title}${city ? ` · ${city}` : ''}` : 'Who is it, and which city?'}
                   </button>
-                  <ClearAll
-                    onClear={() => {
-                      setSelected(new Set());
-                      reset();
-                    }}
-                  />
+                  <ClearAll onClear={reset} />
                   <motion.button
                     type="button"
                     onClick={() => setDetailsOpen(true)}
@@ -1597,10 +1668,15 @@ const Room = ({
       {view === 'drops' && (
         <Queue
           requests={requests}
-          onNewDrop={() => changeView('upload')}
+          // a sent drop's files stay in `items` until reset, so for that moment there is no draft
+          upload={phase === 'sent' ? undefined : <UploadTarget {...uploadActions} />}
+          draftCount={phase === 'sent' ? 0 : items.length}
+          sending={busy}
+          onDraft={() => changeView('upload')}
           onChange={updateRequest}
           onOpen={(id) => go({ view: 'drops', drop: id })}
           loading={connected === null}
+          unknown={connected === false}
           workerDown={connected === true && !!worker && !workerOnline(worker)}
           onOlder={
             olderCursor
@@ -1738,6 +1814,7 @@ export const StudioPage = () => {
 
   const endTour = () => {
     local.set(WELCOMED, '1');
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
     setWelcome(false);
     setTour(null);
     setSamples(0);
@@ -1753,12 +1830,12 @@ export const StudioPage = () => {
     },
     {
       title: 'shape it',
-      body: 'Each folder becomes an artist. Rename it, add notes for the artist or any single photo. The + adds more.',
+      body: 'The numbers are the order on your site. Tap Put in order, then tap your photos first to last. Each folder is its own artist.',
       next: true,
     },
     {
       title: 'the details',
-      body: 'Tap Review & send at the bottom. Add a title, city, and instructions. Your past answers come back as shortcuts.',
+      body: 'Tap Review & send at the bottom. Say who it is and which city. Your past answers come back as shortcuts.',
     },
     {
       title: 'send it',
@@ -1766,11 +1843,11 @@ export const StudioPage = () => {
     },
     {
       title: 'watch it land',
-      body: 'Scroll down to your drops. It goes queued → working → preview. If anything is unclear you get a question here instead. Answer it right in the list.',
+      body: 'It shows on Home while the preview is made. If anything is unclear, you get a question here instead.',
     },
     {
       title: 'ship it',
-      body: 'Open a real preview to check your work. Choose Publish to website, then confirm. This practice drop stays local. Try publishing it now.',
+      body: 'With a real drop you open the preview first. Tap Review & publish, then Publish to website, then confirm. Try it now.',
     },
     {
       title: "you're ready",
@@ -1782,16 +1859,6 @@ export const StudioPage = () => {
     const at: Record<TourEvent, number> = { added: 1, details: 3, sent: 4, preview: 5, shipped: 6 };
     setTour((cur) => (cur === null ? cur : Math.max(cur, at[e])));
   }, []);
-  useEffect(() => {
-    if (tour === 4)
-      setTimeout(
-        () =>
-          [...document.querySelectorAll('section')]
-            .find((el) => el.innerText.toUpperCase().includes('DROPS'))
-            ?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
-        2200
-      );
-  }, [tour]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -1832,6 +1899,7 @@ export const StudioPage = () => {
           {welcome && tour === null && (
             <Welcome
               onStart={() => {
+                window.location.hash = '#upload'; // the practice run starts on Add work
                 setWelcome(false);
                 setTour(0);
                 setRoomKey((k) => k + 1); // start the practice run on a clean slate

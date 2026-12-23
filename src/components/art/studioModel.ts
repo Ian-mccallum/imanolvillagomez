@@ -69,6 +69,8 @@ export interface ArtRequest {
   /** instructions for the whole drop */
   note: string;
   files: ArtFile[];
+  /** `files` is the order Imanol saw and could arrange; older drops only have the order he picked them */
+  ordered?: boolean;
   /** folders in the drop, in order — each usually one artist/client */
   groups?: ArtGroup[];
   questions?: string[];
@@ -113,7 +115,8 @@ export function timelineFor(r: ArtRequest): DropEvent[] {
   const events: DropEvent[] = [{ at: r.createdAt, type: 'sent', by: 'imanol' }];
   if (r.questions?.length && !r.answers?.length)
     events.push({ at: r.updatedAt, type: 'question', text: r.questions.join('\n'), by: 'studio' });
-  for (const a of r.answers ?? []) events.push({ at: a.at, type: 'answer', text: a.text, by: 'imanol' });
+  for (const a of r.answers ?? [])
+    events.push({ at: a.at, type: 'answer', text: a.text, by: 'imanol' });
   for (const v of r.revisions ?? [])
     events.push({ at: v.at, type: 'revision', text: v.text, by: 'imanol' });
   const end: Partial<Record<ArtStatus, DropEvent['type']>> = {
@@ -167,6 +170,28 @@ export const needsAttention = (status: ArtStatus) =>
   ['question', 'preview', 'failed'].includes(status);
 export const inProgress = (status: ArtStatus) =>
   ['pending', 'working', 'approved'].includes(status);
+
+/** Sort for Home: a preview is one step from live, then questions, then failures. */
+const NEED: ArtStatus[] = ['preview', 'question', 'failed'];
+export const byNeed = (a: { status: ArtStatus }, b: { status: ArtStatus }) =>
+  NEED.indexOf(a.status) - NEED.indexOf(b.status);
+
+/** Tapped items first, in the order they were tapped; the rest follow in the order they had. */
+export function arrange<T extends { id: string }>(items: T[], tapped: ReadonlySet<string>): T[] {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  return [
+    ...[...tapped].flatMap((id) => byId.get(id) ?? []),
+    ...items.filter((i) => !tapped.has(i.id)),
+  ];
+}
+
+/** The preview, opened on the page the work is on when it's all on one page. */
+export function previewLink(r: Pick<ArtRequest, 'previewUrl' | 'placements'>) {
+  if (!r.previewUrl) return undefined;
+  const kinds = new Set(r.placements?.map((p) => p.kind).filter((k) => k !== 'unused'));
+  if (kinds.size !== 1) return r.previewUrl;
+  return new URL(kinds.has('photo') ? '/work/photos' : '/work/videos', r.previewUrl).href;
+}
 
 export function requestTitle(r: ArtRequest) {
   return (

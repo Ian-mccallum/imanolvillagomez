@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, useIsPresent } from 'framer-motion';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -19,7 +19,6 @@ interface Recent {
   title: string[];
   city: string[];
   note: string[];
-  last?: Details;
 }
 
 const loadRecent = (): Recent => {
@@ -43,7 +42,6 @@ const saveRecent = (d: Details) => {
         title: bump(r.title, d.title),
         city: bump(r.city, d.city),
         note: bump(r.note, d.note),
-        last: d,
       })
     );
   } catch {
@@ -110,6 +108,10 @@ export const DetailsModal = ({
 }) => {
   const isPresent = useIsPresent();
   const recent = useRef(loadRecent()).current;
+  // named artists already say what this is; decided once, so clearing the field can't remove it
+  const [askTitle] = useState(
+    () => !!value.title || !artists.length || artists.some((a) => /^Artist \d+$/.test(a.name))
+  );
   const first = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -175,15 +177,6 @@ export const DetailsModal = ({
             </span>
           </div>
           <div className="flex items-center gap-2">
-            {recent.last && (
-              <button
-                type="button"
-                onClick={() => onChange(recent.last!)}
-                className="studio-button studio-button-ghost studio-button-sm"
-              >
-                ↺ same as last
-              </button>
-            )}
             <button
               type="button"
               aria-label="close"
@@ -222,33 +215,35 @@ export const DetailsModal = ({
               </ol>
             </div>
           )}
-          <motion.label
-            className="block"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, ease: EASE, delay: 0.05 }}
-          >
-            <Label>title</Label>
-            <input
-              ref={first}
-              value={value.title}
-              onChange={(e) => onChange({ title: e.target.value })}
-              placeholder={
-                artists?.some((x) => !/^Artist \d+$/.test(x.name))
-                  ? artists
-                      .map((x) => x.name)
-                      .filter((n) => !/^Artist \d+$/.test(n))
-                      .join(' + ')
-                  : 'Artist / song'
-              }
-              className={input}
-            />
-            <Chips
-              list={recent.title}
-              current={value.title}
-              onPick={(title) => onChange({ title })}
-            />
-          </motion.label>
+          {askTitle && (
+            <motion.label
+              className="block"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: EASE, delay: 0.05 }}
+            >
+              <Label>Artist or title</Label>
+              <input
+                ref={first}
+                value={value.title}
+                onChange={(e) => onChange({ title: e.target.value })}
+                placeholder={
+                  artists?.some((x) => !/^Artist \d+$/.test(x.name))
+                    ? artists
+                        .map((x) => x.name)
+                        .filter((n) => !/^Artist \d+$/.test(n))
+                        .join(' + ')
+                    : 'Artist / song'
+                }
+                className={input}
+              />
+              <Chips
+                list={recent.title}
+                current={value.title}
+                onPick={(title) => onChange({ title })}
+              />
+            </motion.label>
+          )}
 
           <motion.div
             className="grid gap-6 md:grid-cols-[1fr_auto]"
@@ -257,8 +252,9 @@ export const DetailsModal = ({
             transition={{ duration: 0.5, ease: EASE, delay: 0.1 }}
           >
             <label className="block">
-              <Label>city</Label>
+              <Label>City</Label>
               <input
+                ref={askTitle ? undefined : first}
                 value={value.city}
                 onChange={(e) => onChange({ city: e.target.value })}
                 placeholder="Chicago"
@@ -271,8 +267,8 @@ export const DetailsModal = ({
               />
             </label>
             <div>
-              <Label>placement</Label>
-              <div className="studio-segmented mt-2" role="group" aria-label="placement">
+              <Label>Where on the page</Label>
+              <div className="studio-segmented mt-2" role="group" aria-label="Where on the page">
                 {(['top', 'anywhere'] as const).map((p) => (
                   <button
                     key={p}
@@ -301,12 +297,12 @@ export const DetailsModal = ({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, ease: EASE, delay: 0.15 }}
           >
-            <Label>instructions</Label>
+            <Label>Anything else? (optional)</Label>
             <textarea
               value={value.note}
               onChange={(e) => onChange({ note: e.target.value })}
-              rows={4}
-              placeholder="Anything I should know: order, what goes where, which to skip."
+              rows={3}
+              placeholder="A tour name, which ones to skip, what goes where."
               className="studio-input studio-textarea"
             />
             <Chips list={recent.note} current={value.note} onPick={(note) => onChange({ note })} />

@@ -9,8 +9,11 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   appendEvent,
+  arrange,
+  byNeed,
   fileProblem,
   MAX_FILE_BYTES,
+  previewLink,
   queueAgain,
   timelineFor,
   workerOnline,
@@ -48,7 +51,32 @@ test('older drops without history get a timeline rebuilt from their fields', () 
 test('studio routes round-trip through the URL hash', () => {
   for (const r of [{ view: 'upload' }, { view: 'drops' }, { view: 'drops', drop: '20261105-abcdef' }, { view: 'insights', arg: '7d' }, { view: 'library', arg: 'videos/A B.mp4' }])
     assert.deepEqual(parseRoute(formatRoute(r)), r);
-  assert.deepEqual(parseRoute('#nonsense'), { view: 'upload' });
+  // Studio opens on Home, and links from before Home existed still land there
+  for (const old of ['', '#drops', '#nonsense']) assert.deepEqual(parseRoute(old), { view: 'drops' });
+});
+
+test('tapped photos come first in tap order; the rest keep their order; removed ones are ignored', () => {
+  const items = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+  const ids = (tapped) => arrange(items, new Set(tapped)).map((i) => i.id).join('');
+  assert.equal(ids(['c', 'a']), 'cabd');
+  assert.equal(ids([]), 'abcd');
+  assert.equal(ids(['gone', 'd']), 'dabc');
+  assert.equal(items.map((i) => i.id).join(''), 'abcd');
+});
+
+test('Home puts previews first, then questions, then failures, newest first within each', () => {
+  const list = [['failed', 1], ['question', 2], ['preview', 3], ['preview', 4]].map(([status, n]) => ({ status, n }));
+  assert.deepEqual(list.sort(byNeed).map((r) => r.n), [3, 4, 2, 1]);
+});
+
+test('a preview opens on the page the work is on, and on the front page when it is mixed or unknown', () => {
+  const link = (...kinds) => previewLink({ previewUrl: 'https://p.vercel.app', placements: kinds.map((kind) => ({ file: 'f', kind })) });
+  assert.equal(link('photo', 'photo', 'unused'), 'https://p.vercel.app/work/photos');
+  assert.equal(link('video'), 'https://p.vercel.app/work/videos');
+  assert.equal(link('photo', 'video'), 'https://p.vercel.app');
+  assert.equal(link('unused'), 'https://p.vercel.app');
+  assert.equal(previewLink({ previewUrl: 'https://p.vercel.app' }), 'https://p.vercel.app');
+  assert.equal(previewLink({}), undefined);
 });
 
 test('insights add up a range, compare with the period before, and fill empty days', () => {
@@ -327,6 +355,10 @@ test('a new drop records its thumbnails (only its own) and a sent event; actions
   assert.equal(sent.data.request.history[0].type, 'sent');
   const forged = await call('submit', { id: '20261104-ffffff', files: [], thumbs: { x: 'inbox/20261104-abcdef/thumbs/0.webp' } }, auth.token);
   assert.equal(forged.data.request.thumbs, undefined);
+  // a tab opened before arranging existed doesn't send `ordered`, so its order is never promised
+  assert.equal(sent.data.request.ordered, undefined);
+  const arranged = await call('submit', { id: started.data.id, files: [], ordered: true }, auth.token);
+  assert.equal(arranged.data.request.ordered, true);
   seed('preview');
   await call('revise', { id, text: 'swap' }, auth.token);
   const h = JSON.parse(objects.get(key)).history;
@@ -488,6 +520,10 @@ test('edit drops and resends go into the normal queue; resend copies files insid
   assert.equal(r.files.length, 1);
   assert.equal(objects.get(r.files[0].key), 'jpg-bytes');
   assert.equal(r.note, 'second round');
+  const first = JSON.parse(objects.get(key));
+  objects.set(key, JSON.stringify({ ...first, ordered: true, placement: 'top' }));
+  const kept = (await call('resend', { id, names: ['test.jpg'] }, auth.token)).data.request;
+  assert.deepEqual([kept.ordered, kept.placement], [true, 'top']);
   assert.equal((await call('resend', { id, names: [] }, auth.token)).status, 400);
 });
 
