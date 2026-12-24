@@ -184,7 +184,8 @@ which makes correct data look wrong on screen.
    its output for "skipped" or "no grid still" warnings.
 
 3. When asked to ship, commit on a branch and open a pull request; merging it to `main` is
-   what publishes. (In a /studio drop run, leave git alone: the runner commits and pushes.)
+   what publishes. Set today's date on the changed page in `public/sitemap.xml` too. (In a
+   /studio drop run, leave git and the sitemap alone: the runner dates, commits and pushes.)
    Then confirm the deploy actually served the new files — a green build doesn't prove the
    assets are reachable:
 
