@@ -6,10 +6,14 @@ This document provides a detailed explanation of the project's directory structu
 
 ```
 nol/
+├── api/                # The Studio's API: art.ts, helpers in _lib/
+├── fixtures/           # Sample data for running the Studio in memory
 ├── documentation/      # Docs (ops/, plans/, archive/, upload-new-work)
 ├── features/           # Per-feature PRDs, design docs, plans
 ├── template/           # Blank templates for new feature planning
-├── scripts/            # Build, upload, compression, install helpers
+├── scripts/            # Build, upload and video helpers; art-inbox/ is the Studio runner
+├── .claude/skills/     # imanol-publish: how new work goes on the site
+├── .github/workflows/  # CI: npm run verify
 ├── public/             # Static public assets
 ├── src/                # Source code
 ├── index.html          # HTML entry point
@@ -19,7 +23,11 @@ nol/
 ├── tsconfig.json       # TypeScript configuration
 ├── vite.config.ts      # Vite build configuration
 ├── tailwind.config.js  # Tailwind CSS configuration
-└── README.md           # Project overview (only markdown at repo root)
+├── AGENTS.md           # How to work here (CLAUDE.md points to it)
+├── PRODUCT.md          # What this is and must not do
+├── DESIGN.md           # Studio look and copy
+├── CHANGELOG.md        # What changed, by date
+└── README.md           # Project overview
 ```
 
 ## Source Directory (`src/`)
@@ -32,6 +40,8 @@ src/
 ├── components/        # React components
 │   ├── layout/       # Layout components
 │   ├── ui/           # Reusable UI components
+│   ├── art/          # The Studio (insights/, library/)
+│   ├── contact/      # Protected email reveal
 │   ├── video/        # Video-related components
 │   ├── seo/          # SEO components (StructuredData)
 │   └── error/        # Error handling components
@@ -90,7 +100,9 @@ Video-related components for the video portfolio:
 
 - `VideoCard.tsx` - Individual video card component
 - `VideoGrid.tsx` - Video grid layout component
-- `VideoModal.tsx` - Full-screen video modal player
+- `FullscreenModal.tsx` - Full-screen video player; counts a watched video after 3 seconds
+- `ImageViewer.tsx` - The photo view inside it
+- `VideoModal.tsx`, `ImageModal.tsx` - Older modals the current pages don't use
 - `MasonryGrid.tsx` - Masonry/Pinterest-style grid layout
 - `VideoFormatLegend.tsx` - Format legend component
 - `VideoFilterBar.tsx` - Filter bar component for video filtering
@@ -103,6 +115,10 @@ Video-related components for the video portfolio:
 ```typescript
 import { VideoGrid, VideoModal, VideoFilterBar } from '@/components/video';
 ```
+
+#### `/src/components/art`
+
+The private Studio, loaded only at `/studio`. `Workspace.tsx` (layout and tabs), `Queue.tsx` (drops), `DropDetail.tsx`, `library/`, `insights/`, `artApi.ts` (calls to `api/art.ts`), `studio.css` (all its styles). See [DESIGN.md](../DESIGN.md) and the [runbook](./ops/studio.md).
 
 #### `/src/components/seo`
 
@@ -142,7 +158,9 @@ Page-level components that correspond to routes:
 
 - `HomePage.tsx` - Home/landing page
 - `VideosPage.tsx` - Videos page with filter system
-- `PortfolioPage.tsx` - Portfolio/video gallery page
+- `StudioPage.tsx` - The private Studio
+- `ThankYouPage.tsx`, `NotFoundPage.tsx` - After the contact form; 404
+- `PortfolioPage.tsx`, `WorkPage.tsx` - Older pages, not routed
 - `WorkHubPage.tsx` - Work hub/navigation page
 - `PhotosPage.tsx` - Photos gallery page
 - `OtherPage.tsx` - Other/lost files page
@@ -161,6 +179,7 @@ Custom React hooks for reusable stateful logic:
 
 - `useLocalStorage.ts` - Hook for localStorage management
 - `usePageTitle.ts` - Hook for dynamic page title management
+- `useResponsive.ts`, `useSwipeGesture.ts` - Screen size; swipes in the viewers
 - `useMetaTags.ts` - Hook for comprehensive meta tag management (descriptions, OG tags, Twitter Cards, canonical URLs)
 - `index.ts` - Barrel export
 
@@ -215,6 +234,8 @@ Pure utility functions (no side effects):
 
 **Subdirectories:**
 - `filters.ts` - Video filter utility functions (generateFilterOptions, applyFilters, URL helpers)
+- `analytics.ts`, `analyticsFilter.ts` - Visitor and watched-video counts, and what is never counted
+- `photoSources.ts`, `videoPoster.ts` - The small photo copies and video stills the grids load
 
 **Usage Pattern:**
 ```typescript
@@ -249,6 +270,7 @@ import { FilterState, FilterOptions } from '@/types/filters';
 
 Application-wide constants:
 
+- `videos.ts`, `photos.ts`, `data/` - The work on the site
 - `routes.ts` - Route paths
 - `seo.ts` - SEO configuration (page-specific meta descriptions, keywords, titles)
 - `index.ts` - Constants barrel export
@@ -359,7 +381,7 @@ Files in `public/` are copied to the build output root.
 
 **SEO Files:**
 - `robots.txt` - Configures which pages crawlers can access
-- `sitemap.xml` - Lists all pages for search engine indexing
+- `sitemap.xml` - Lists all pages for search engines and when each last changed. The Studio runner dates Photos and Videos; other pages are dated by hand
 
 ## Naming Conventions
 

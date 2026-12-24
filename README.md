@@ -1,6 +1,6 @@
 # NOL Videography Website
 
-A production-ready React + TypeScript website for a music videographer, built with modern tools and best practices.
+Imanol Villagomez's portfolio site, and the private Studio at `/studio` where he puts new work on it himself. What it is and must not do: [PRODUCT.md](PRODUCT.md).
 
 ## Tech Stack
 
@@ -10,13 +10,19 @@ A production-ready React + TypeScript website for a music videographer, built wi
 - **Tailwind CSS** - Utility-first CSS framework
 - **React Router** - Client-side routing
 - **ESLint + Prettier** - Code quality and formatting
+- **Vercel** - Hosting, the `/studio` API (`api/art.ts`), visitor counts
+- **Cloudflare R2** - Video files and Studio uploads
 
 ## Project Structure
 
 ```
+api/                 # The Studio's API: one Vercel function, helpers in _lib/
+scripts/art-inbox/   # The runner that prepares and publishes Studio drops
 src/
 ├── assets/          # Static assets (images, fonts, etc.)
 ├── components/      # Reusable components
+│   ├── art/        # The Studio (insights/ and library/ inside)
+│   ├── video/      # Video and photo grids, fullscreen viewers
 │   ├── layout/     # Layout components (Header, Footer, Layout)
 │   ├── ui/         # UI components (Button, Input, etc.)
 │   └── error/      # Error handling components
@@ -33,7 +39,7 @@ src/
 
 ### Prerequisites
 
-- Node.js 18+ and npm/yarn/pnpm
+- Node.js 22 (what CI runs) and npm
 
 ### Installation
 
@@ -62,6 +68,9 @@ npm run preview
 ### Code Quality
 
 ```bash
+# Types, tests and Studio lint: what CI runs on every pull request
+npm run verify
+
 # Lint code
 npm run lint
 
@@ -80,7 +89,7 @@ Copy the example env file and set values (secrets never go in git):
 cp .env.example .env
 ```
 
-See **`.env.example`** for **`VITE_R2_PUBLIC_URL`** (public URL for video assets) vs **`R2_*`** variables (upload scripts, and the `/studio` API on Vercel). `/studio` also needs **`ART_KEY`** on Vercel, and the laptop runner needs **`VERCEL_TOKEN`** — see [studio.md](documentation/ops/studio.md).
+See **`.env.example`** for **`VITE_R2_PUBLIC_URL`** (public URL for video assets) vs **`R2_*`** variables (upload scripts, and the `/studio` API on Vercel). `/studio` also needs **`ART_KEY`** on Vercel, its Insights page needs the variables listed in the runbook, and the runner needs **`VERCEL_TOKEN`** — see [studio.md](documentation/ops/studio.md).
 
 ## Portfolio media — adding new videos & photos
 
@@ -92,7 +101,7 @@ that prevent the two ways a video ships broken:
 .claude/skills/imanol-publish/scripts/publish-video.sh "<source>" "<Name.mp4>"
 ```
 
-**Imanol can also drop work himself** at `/studio` — a laptop runner feeds it through the
+**Imanol can also drop work himself** at `/studio` — a runner on a VPS feeds it through the
 same skill and hands him a preview to approve. Runbook:
 **[documentation/ops/studio.md](documentation/ops/studio.md)**.
 
@@ -126,7 +135,8 @@ One-time Cloudflare setup (bucket, custom domain, CORS): **[documentation/ops/cl
 - ✅ Custom video rotation support (270° for portrait videos)
 - ✅ Animation libraries (Framer Motion)
 - ✅ Image gallery with fullscreen viewer
-- ✅ `/studio` — private drop page for new work (password / Face ID), with a laptop runner that publishes via Claude Code
+- ✅ `/studio` — private drop page for new work (password / Face ID): upload, preview, publish, edit what's on the site, and see who visits. A VPS runner prepares each drop with an AI agent; nothing goes live until Imanol approves the preview
+- ✅ Privacy-friendly visitor counts (Vercel Web Analytics), including which videos people watch
 
 ## SEO Features
 
@@ -134,7 +144,7 @@ One-time Cloudflare setup (bucket, custom domain, CORS): **[documentation/ops/cl
 - ✅ Comprehensive meta tags (descriptions, Open Graph, Twitter Cards)
 - ✅ Structured data (Schema.org) - Person, ProfessionalService, Breadcrumbs, FAQ
 - ✅ Canonical URLs for all pages
-- ✅ XML sitemap (`/sitemap.xml`)
+- ✅ XML sitemap (`/sitemap.xml`), submitted to Google Search Console; Studio drops keep its dates current
 - ✅ Robots.txt configuration
 - ✅ Optimized alt text for images
 - ✅ Semantic HTML structure

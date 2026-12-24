@@ -128,6 +128,10 @@ Choose one approach consistent with the repo:
 
 Ensure each entry has **`id`**, **`imageUrl`** (starts with **`/images/...`**), **`year`**, **`client`**.
 
+### Step B3 — Build, and commit what it makes
+
+`npm run build` makes the small photo copies (`public/images/sized/`, `photo-meta.json`) and video stills (`src/assets/posters/`) that visitors load. Commit them with the rest.
+
 ---
 
 ## Part C — Site behavior / troubleshooting (agents)
@@ -156,4 +160,6 @@ Do not commit giant MP4s. **`.gitignore`** ignores **`public/videos/*.mp4`** exc
 - [ ] **A5** **`source .env`**, then **`node scripts/upload-to-r2.js`** with **`--list=...`** or explicit filenames (**not `--all`** unless intended).
 - [ ] **A6** **`VITE_R2_PUBLIC_URL`** locally + **Vercel** + redeploy.
 - [ ] **B** **`public/images/`** + **`photos.ts`** / JSON.
-- [ ] **`npm run type-check`** passes.
+- [ ] **`npm run build`** run, and the small copies and stills it made are committed.
+- [ ] Today's date on Photos or Videos in **`public/sitemap.xml`**.
+- [ ] **`npm run verify`** passes.

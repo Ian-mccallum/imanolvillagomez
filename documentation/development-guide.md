@@ -27,15 +27,14 @@ For **videos (R2)** and **photos (static)** use the checklist in **[Upload new w
    ```
 
 2. **Make your changes:**
-   - Write code following the [Code Style Guide](./code-style-guide.md)
+   - Match the code around it
    - Use TypeScript for all new files
    - Write clean, readable code
 
 3. **Check code quality:**
    ```bash
-   npm run lint        # Check for linting errors
-   npm run type-check  # Verify TypeScript types
-   npm run format      # Format code with Prettier
+   npm run verify  # Types, tests and Studio lint: what CI runs
+   npm run build   # Also needed after changing media, vite.config.ts or prepare-media.mjs
    ```
 
 4. **Test your changes:**
@@ -45,9 +44,12 @@ For **videos (R2)** and **photos (static)** use the checklist in **[Upload new w
 
 5. **Commit your changes:**
    ```bash
-   git add .
-   git commit -m "feat: add new feature description"
+   git add <the files you changed>
+   git commit -m "Studio: say what changed"
    ```
+   This repository is public: no keys, client messages or raw deliveries.
+
+6. **Publish:** open a pull request. Merging to `main` is what goes live.
 
 ## Code Quality Checks
 
@@ -56,15 +58,10 @@ For **videos (R2)** and **photos (static)** use the checklist in **[Upload new w
 Run these commands to ensure code quality:
 
 ```bash
-# Format code
-npm run format
-
-# Check for linting errors
-npm run lint
-
-# Verify TypeScript types
-npm run type-check
+npm run verify
 ```
+
+Then use the changed flow in the browser, at 390px wide first. Add the change to [CHANGELOG.md](../CHANGELOG.md).
 
 ### Pre-commit Hooks (Recommended)
 
@@ -164,7 +161,7 @@ npm install --save-dev husky lint-staged
    <div className="w-full md:w-1/2 lg:w-1/3">
    ```
 
-See [Styling Guide](./styling-guide.md) for detailed styling practices.
+The Studio has its own look and copy rules: [DESIGN.md](../DESIGN.md).
 
 ## Common Tasks
 
@@ -300,7 +297,7 @@ See [Styling Guide](./styling-guide.md) for detailed styling practices.
 
 ### Code Splitting
 
-Routes are automatically code-split. For component-level splitting:
+Only the Studio is split out today (`src/App.tsx`). To split another component:
 
 ```typescript
 import { lazy, Suspense } from 'react';
@@ -343,21 +340,12 @@ const memoizedCallback = useCallback(() => {
 
 ### Commit Messages
 
-Follow conventional commits:
+Name the area, then say what changed in plain words. Explain why in the body.
 
-- `feat:` - New feature
-- `fix:` - Bug fix
-- `docs:` - Documentation changes
-- `style:` - Code style changes
-- `refactor:` - Code refactoring
-- `test:` - Adding tests
-- `chore:` - Maintenance tasks
-
-Example:
 ```
-feat: add video gallery component
-fix: resolve navigation issue on mobile
-docs: update development guide
+Studio: show the storage size in Library
+Insights: connect Google, count watched videos, fix visitor sources
+Sitemap: correct the dates and keep them current
 ```
 
 ## Environment Variables
@@ -391,12 +379,11 @@ docs: update development guide
 
 4. **Build fails:**
    ```bash
-   # Clear node_modules and reinstall
-   rm -rf node_modules package-lock.json
-   npm install
+   # Reinstall exactly what the lockfile says
+   npm ci
    ```
 
-See [Troubleshooting](./troubleshooting.md) for more detailed solutions.
+Media problems (a video won't play, a photo 404s): "When something's wrong" in the [publish skill](../.claude/skills/imanol-publish/SKILL.md).
 
 ## Resources
 

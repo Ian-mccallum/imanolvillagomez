@@ -1,6 +1,8 @@
 # Studio v2: Drop detail, Library and Insights
 
-Status: ready to implement · Owner: Ian · Written 2026-11-05 · Target implementer: a lead agent (Claude Sonnet 5 or similar) running parallel subagents.
+> **Built, November 2026. Kept as the original plan; it no longer describes the Studio exactly.** For how it works now, read the [runbook](../../documentation/ops/studio.md) and [DESIGN.md](../../DESIGN.md). The biggest differences: watched videos are counted by the site, not from Cloudflare loads (§5.2); Insights offers 7, 30 and 90 days; the tabs are Home, Add work, Library and Insights.
+
+Status: implemented · Owner: Ian · Written 2026-11-05 · Target implementer: a lead agent (Claude Sonnet 5 or similar) running parallel subagents.
 
 This spec adds three things to the Studio at `studio.imanolvillagomez.com`:
 

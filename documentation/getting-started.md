@@ -6,8 +6,8 @@ This guide will help you set up the NOL Videography project on your local machin
 
 Before you begin, ensure you have the following installed:
 
-- **Node.js** 18.0.0 or higher ([Download](https://nodejs.org/))
-- **npm** 9.0.0 or higher (comes with Node.js)
+- **Node.js** 22 ([Download](https://nodejs.org/)), the version CI runs
+- **npm** (comes with Node.js)
 - **Git** ([Download](https://git-scm.com/))
 - A code editor (VS Code recommended)
 
@@ -66,6 +66,11 @@ The development server will start at `http://localhost:5173` (or the next availa
 - `npm run lint` - Run ESLint to check for code quality issues
 - `npm run format` - Format code using Prettier
 - `npm run type-check` - Run TypeScript compiler in check mode (no emit)
+- `npm run verify` - Types, tests and Studio lint: what CI runs on every pull request
+
+### The Studio
+
+`STUDIO_FIXTURE=1 npm run dev -- --port 5175`, then open `/studio` and sign in with `fixture`. It runs in memory. Plain `npm run dev` uses the real storage in `.env`.
 
 ## Project Structure Overview
 
@@ -95,11 +100,10 @@ For detailed information, see [Project Structure](./project-structure.md).
 
 - Read the [Architecture](./architecture.md) documentation to understand the system design
 - Review the [Development Guide](./development-guide.md) for best practices
-- Check out the [Code Style Guide](./code-style-guide.md) for coding conventions
-- Explore [Components](./components.md) to understand the component library
+- Read [AGENTS.md](../AGENTS.md) for how changes are proven and published
+- Read the [/studio runbook](./ops/studio.md) before touching the Studio or its runner
 
 ## Getting Help
 
-- Check [Troubleshooting](./troubleshooting.md) for common issues
-- Review existing code and documentation
-- Consult the [TypeScript Guide](./typescript-guide.md) for type-related questions
+- See [Troubleshooting](./development-guide.md#troubleshooting) for common issues
+- Review existing code and the [documentation index](./README.md)

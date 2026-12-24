@@ -2,11 +2,11 @@
 
 Complete guide to set up Cloudflare R2 for hosting your videos (100% FREE for your use case).
 
-**Ongoing uploads (videos + env + codebase):** use the **[atomic playbook](documentation/upload-new-work.md)** after the bucket exists. **This guide** stays focused on Cloudflare Dashboard setup (tokens, DNS, public access, optional CORS + cache).
+**Ongoing uploads (videos + env + codebase):** use the **[atomic playbook](../upload-new-work.md)** after the bucket exists. **This guide** stays focused on Cloudflare Dashboard setup (tokens, DNS, public access, optional CORS + cache).
 
 ## Why Cloudflare R2?
 
-- ✅ **10GB free storage** (you have 2.2GB)
+- ✅ **10GB free storage** (about 2.6GB used in December 2026; the Studio's Library shows it)
 - ✅ **Unlimited bandwidth** (no egress fees)
 - ✅ **Fast CDN** included
 - ✅ **S3-compatible API** (works with standard tools)
@@ -196,6 +196,7 @@ This will:
        "AllowedOrigins": [
          "https://www.imanolvillagomez.com",
          "https://imanolvillagomez.com",
+         "https://studio.imanolvillagomez.com",
          "http://localhost:5173",
          "http://localhost:5174",
          "http://localhost:5175",
@@ -255,7 +256,7 @@ This will:
 
 ## Cost Breakdown
 
-- **Storage**: 2.2GB = FREE (under 10GB limit)
+- **Storage**: about 2.6GB = FREE (under 10GB limit)
 - **Bandwidth**: FREE (unlimited)
 - **Operations**: FREE (under generous limits)
 - **Total**: $0/month ✅

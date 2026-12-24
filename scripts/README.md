@@ -6,6 +6,15 @@ For **new videos → R2 → site**, use the **`imanol-publish` skill**
 (`.claude/skills/imanol-publish/`) — `publish-video.sh` wraps the scripts below into one
 verified step. `documentation/upload-new-work.md` has the longhand background.
 
+## Runs by itself
+
+| Script | When | What it does |
+|---|---|---|
+| `prepare-media.mjs` | before every build | Small WebP copies of photos, their sizes and colours, stills for new videos. Commit what it makes |
+| `build-manifest.mjs` | after every build | `dist/site-manifest.json`: every photo and video on the site, for the Studio's Library |
+| `art-inbox/run.mjs` | every 2 minutes on the VPS | Prepares and publishes Studio drops. Runbook: [studio.md](../documentation/ops/studio.md) |
+| `analytics-filter.test.mjs`, `art-inbox/*.test.mjs` | `npm run verify`, CI | The tests |
+
 ## Active Scripts
 
 ### `upload-to-r2.js`
@@ -87,6 +96,17 @@ Or scan **all** HEVC clips in `public/videos/`:
 
 After re-encoding, **re-upload changed files to R2** (same filenames overwrite the old objects).
 
+### `make-poster.sh`
+**Purpose**: Make the still a video shows in the grid (`src/assets/posters/<Name>.jpg`). The build runs it for new videos; run it yourself to pick another moment.
+
+**Usage**:
+```bash
+./scripts/make-poster.sh public/videos/<Name>.mp4 [seconds]
+```
+
+### `check-video-faststart.sh`
+**Purpose**: Check that videos can start playing before they finish downloading
+
 ### `convert-videos-to-mp4.sh`
 **Purpose**: Convert .mov files to web-compatible MP4 format
 
@@ -125,8 +145,10 @@ After re-encoding, **re-upload changed files to R2** (same filenames overwrite t
 **Usage**: Automatically called by Vercel during deployment
 
 **What it does**:
+- Prepares media (`prepare-media.mjs`)
 - Runs TypeScript compilation
 - Runs Vite build
+- Writes the site manifest (`build-manifest.mjs`)
 - No Git LFS handling needed (videos on R2)
 
 ## Utility Scripts

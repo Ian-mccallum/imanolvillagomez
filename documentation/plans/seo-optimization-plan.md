@@ -4,7 +4,7 @@
 
 This comprehensive SEO plan is designed to optimize the IMANOL VILLAGOMEZ videography portfolio website for maximum visibility on Google, ChatGPT, and other search engines/AI platforms. The plan follows world-class SEO principles including technical SEO, on-page optimization, structured data, and content strategy.
 
-**Domain**: nolvideography.com (as referenced in Privacy Policy)  
+**Domain**: `https://www.imanolvillagomez.com`. The examples below still show nolvideography.com, which the site pointed at until August 2026 and which doesn't resolve; don't copy it. The live value is `BASE_URL` in `src/constants/seo.ts`.  
 **Target Audience**: Music industry professionals, artists, record labels, event organizers seeking videography services  
 **Primary Keywords**: music videographer, concert videographer, music video production, tour videography
 
@@ -280,7 +280,8 @@ This plan is organized into two main sections:
 - ✅ Created `public/sitemap.xml` with all pages
 - ✅ Includes proper priority and change frequency
 - ✅ Ready for video/image sitemap extensions
-- ⏳ Submit to Google Search Console (external action required)
+- ✅ Submitted in Google Search Console on December 23, 2026 (8 pages found)
+- ✅ Dates kept current: the Studio runner sets them for Photos and Videos
 
 **Sitemap Structure**:
 ```xml
@@ -743,8 +744,8 @@ All behind-the-scenes SEO optimizations have been successfully implemented:
 
 ### 🎯 Next Steps (External Actions)
 
-1. **Google Search Console** - Submit sitemap and verify ownership
-2. **Google Analytics** - Set up tracking (optional)
+1. ✅ **Google Search Console** - Verified, and the sitemap submitted (December 23, 2026)
+2. ✅ **Visitor counts** - Vercel Web Analytics instead of Google Analytics; both show in the Studio's Insights
 3. **Social Media Handles** - Add to Person schema when available
 4. **Performance Optimization** - Image/video optimization (future enhancement)
 
