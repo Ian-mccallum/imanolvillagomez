@@ -48,29 +48,9 @@
    - Scroll to **CORS Policy**
    - Click **Edit CORS Policy**
 
-3. **Verify CORS Configuration**
-   Should include:
-   ```json
-   [
-     {
-       "AllowedOrigins": [
-         "https://www.imanolvillagomez.com",
-         "https://imanolvillagomez.com",
-         "http://localhost:5173"
-       ],
-       "AllowedMethods": ["GET", "HEAD"],
-       "AllowedHeaders": ["*"],
-       "ExposeHeaders": [
-         "ETag",
-         "Content-Length",
-         "Content-Type",
-         "Accept-Ranges",
-         "Content-Range"
-       ],
-       "MaxAgeSeconds": 3600
-     }
-   ]
-   ```
+3. **Compare it with [R2 setup, step 12](./cloudflare-r2-setup.md#step-12-configure-cors-and-caching-important-for-performance).**
+   It must allow `PUT` from `https://studio.imanolvillagomez.com`, or Studio uploads stop working.
+   `node scripts/art-inbox/cors.mjs` puts the upload rule back without touching the others.
 
 ### 4. Test Cache is Working
 
@@ -86,20 +66,13 @@
 
 **Method 2: curl Command**
 ```bash
-# First request (should be MISS)
-curl -I "https://videos.imanolvillagomez.com/videos/osamasonpreview.mp4"
-
-# Check response headers:
-# CF-Cache-Status: MISS (first time)
-# Cache-Control: public, max-age=31536000
-
-# Second request (should be HIT if cache is working)
-curl -I "https://videos.imanolvillagomez.com/videos/osamasonpreview.mp4"
-
-# Should show:
-# CF-Cache-Status: HIT
-# Age: [some number]
+curl -s -o /dev/null -D - -r 0-1000 "https://videos.imanolvillagomez.com/videos/osamasonpreview.mp4" | grep -i cf-cache-status
 ```
+
+Run it twice: `HIT` on the second means the cache works. Don't use `curl -I`. It asks for headers
+only, and Cloudflare answers `DYNAMIC` even for a cached video.
+
+Checked December 23, 2026: the five newest videos and the home page background all answered `HIT`.
 
 ### 5. Common Issues
 
@@ -108,8 +81,8 @@ curl -I "https://videos.imanolvillagomez.com/videos/osamasonpreview.mp4"
 - **Fix:** Check hostname in cache rule matches exactly
 
 **Issue: CF-Cache-Status: DYNAMIC**
-- **Cause:** Cloudflare thinks content is dynamic
-- **Fix:** Ensure cache level is set to "Cache Everything"
+- **Cause:** The test used `curl -I` (see above), or Cloudflare thinks content is dynamic
+- **Fix:** Test with the command above, then ensure cache level is set to "Cache Everything"
 
 **Issue: No CF-Cache-Status header**
 - **Cause:** Not going through Cloudflare

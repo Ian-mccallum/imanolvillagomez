@@ -42,8 +42,24 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Insights shows how the site does on Google**: visits, how often it appears, what people
+  searched, and which pages Google has seen. The sitemap was submitted in Search Console.
 - Agent guidance and checks: `PRODUCT.md`, `AGENTS.md`, `npm run verify`, and a CI
   workflow that runs it on every pull request.
+
+### Docs
+
+- The README, setup, structure, architecture, workflow, upload, media and cache guides and the
+  Studio runbook match the site again, and this changelog has the entries missing since October.
+  Launch-era video guides moved to the archive. The Studio v2 spec and workspace brief are
+  marked as history.
+
+## 2026-12-02
+
+### Added
+
+- **BRUTALISMUS 3000** — 10 photos from the Nov 14 shoot (Chicago), at the top of the photo
+  grid in the order Imanol asked for (1st through 10th).
 
 ## 2026-11-23
 
@@ -61,6 +77,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## 2026-11-06
 
+### Changed
+
+- Studio keeps the phone awake while uploading, names an untitled drop after its artists, and
+  previews can be shared from the phone.
+
 ### Added
 
 - **OSAMASON** — 12 photos from the Nov 1 shoot, first when the photo grid opens, in
@@ -77,10 +98,43 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Studio, redesigned.** Drops open to show every file, where it went and what happened. A drop
+  can hold several artists.
+- **Library**: everything on the site and the video files behind it. Moving, editing, replacing or
+  removing work goes out as its own drop, with a preview to approve.
+- **Insights**: who visits and what they look at.
+- Claude takes over a drop when Cursor can't run.
+- **Visitor counts** (Vercel Web Analytics), off for visitors who ask not to be tracked, and a
+  rewritten privacy policy.
 - **LIGHT REMOVAL** — 10 photos from the Oct 22 shoot, above ESDEEKID so they are
   the first set when the site opens. Repeat frames of the same moment were left out
   (one of the raised-arm pair, two of the three-frame crouch burst, and one of the
   magenta pair). No tour tag given, so they sit under artist and year. Frame order.
+
+## 2026-11-04
+
+### Changed
+
+- The Studio has its own address, `studio.imanolvillagomez.com`, and Cursor prepares the drops.
+
+## 2026-10-20
+
+### Changed
+
+- **The runner moved from Ian's laptop to a VPS**, so drops no longer wait for the laptop to be on.
+  The AI holds none of the site's keys; the runner commits, checks and uploads.
+- When a drop fails, Imanol is told to text Ian instead of seeing the error.
+
+### Added
+
+- Imanol can delete a drop that didn't ship.
+
+## 2026-10-08
+
+### Changed
+
+- **Photo and video grids load much less.** Photos load small copies made by the build, and
+  videos show a still until opened or hovered.
 
 ## 2026-09-30
 

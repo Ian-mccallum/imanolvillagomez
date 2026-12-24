@@ -153,7 +153,7 @@ After completing setup:
 - **[quick-fix.md](./quick-fix.md)** - Fastest solution (start here!)
 - **[git-lfs-fix-guide.md](./git-lfs-fix-guide.md)** - Complete troubleshooting guide
 - **`diagnose-git-lfs.sh`** - Run this to check your setup
-- **[video-hosting-options.md](../ops/video-hosting-options.md)** - Alternative hosting options
+- **[video-hosting-options.md](./video-hosting-options.md)** - Alternative hosting options
 - **[git-lfs-analysis.md](./git-lfs-analysis.md)** - Original analysis (for reference)
 
 ---

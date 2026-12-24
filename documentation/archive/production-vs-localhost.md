@@ -153,7 +153,7 @@ Before deploying, verify:
 
 ### For Localhost (Development)
 1. **Fix CORS** - Add `localhost:5175` to R2 CORS policy (5 min)
-   - See [urgent-cors-fix.md](../archive/urgent-cors-fix.md) (archived)
+   - See [urgent-cors-fix.md](./urgent-cors-fix.md) (archived)
 
 ### For Production (Before/After Deploy)
 1. **Verify cache** - Check Cloudflare cache rules (5 min)

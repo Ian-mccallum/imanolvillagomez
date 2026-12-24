@@ -102,6 +102,17 @@ This pattern provides:
 - Easy testing and mocking
 - Request/response transformation
 
+## The Studio and publishing
+
+```
+Studio page → api/art.ts → R2 inbox → runner (VPS) + AI agent → art/<id> branch → Vercel preview
+                                                    Imanol approves → main → live site
+```
+
+- `api/art.ts` is the only server code on Vercel; its helpers are in `api/_lib/`.
+- Insights reads daily snapshots a Vercel cron keeps in R2, never live third-party calls.
+- Full detail: [/studio runbook](./ops/studio.md).
+
 ## State Management
 
 ### Current Approach
@@ -123,16 +134,22 @@ For complex state management needs, consider:
 
 - **Layout Routes** - Shared layout with header/footer
 - **Nested Routes** - Pages nested within layouts
-- **Route Protection** - Can be added for authentication (future)
+- **Private route** - `/studio` signs in with a password or passkey (`api/art.ts`)
 
 ```
-/ (HomePage)
-/portfolio (PortfolioPage)
-/about (AboutPage)
-/contact (ContactPage)
+/              HomePage
+/work          WorkHubPage
+/work/videos   VideosPage
+/work/photos   PhotosPage
+/other         OtherPage (lost files)
+/about         AboutPage
+/contact       ContactPage
+/thank-you     ThankYouPage
+/privacy       PrivacyPage
+/studio        StudioPage (private, outside the layout; /art redirects here)
 ```
 
-See [Routing](./routing.md) for detailed routing documentation.
+Routes are defined in `src/App.tsx`. `studio.imanolvillagomez.com` opens the Studio directly.
 
 ## Error Handling
 
@@ -156,14 +173,14 @@ API service layer handles:
 
 ### Code Splitting
 
-- Route-based code splitting (automatic with React Router)
-- Component lazy loading (can be added as needed)
+- The Studio is loaded on demand (`React.lazy` in `src/App.tsx`), so visitors never download it
+- The public pages ship in one bundle
 
 ### Optimization
 
 - React.memo for expensive components (when needed)
 - useMemo/useCallback for expensive computations (when needed)
-- Image optimization (handled via build process)
+- Photos load small WebP copies and videos show stills in the grids; `scripts/prepare-media.mjs` makes both before every build
 
 ### Build Optimization
 
@@ -177,6 +194,7 @@ API service layer handles:
 - Environment variables for sensitive data
 - No sensitive data in client code
 - HTTPS in production
+- The AI agent that prepares drops holds no storage, Vercel, Google or Cloudflare keys; the runner checks which files it changed
 
 ### Future Enhancements
 
@@ -195,13 +213,12 @@ Target browsers:
 
 As the project grows, consider:
 
-1. **Testing Infrastructure** - Unit tests, integration tests, E2E tests
-2. **Storybook** - Component documentation and development
-3. **Analytics** - User behavior tracking
-4. **Monitoring** - Error tracking and performance monitoring
-5. **CI/CD** - Automated testing and deployment
-6. **Accessibility** - WCAG compliance
-7. **Internationalization** - Multi-language support (if needed)
+1. **End-to-end tests** - `npm run verify` covers types, the API, the runner and Insights, not the pages in a browser
+2. **Monitoring** - Error tracking and performance monitoring
+3. **Accessibility** - WCAG compliance
+4. **Internationalization** - Multi-language support (if needed)
+
+Already in place: visitor counts (Vercel Web Analytics) and CI (`.github/workflows/ci.yml`).
 
 ## Design Patterns Used
 

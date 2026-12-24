@@ -40,31 +40,10 @@ deliverables are not re-encoded.
 Pre-2026 archive stills use `{artistname}-{number}.jpeg` (`yunglean-1.jpeg`,
 `osamason-3.jpeg`, `thehellp-4.jpeg`). These are stable — don't rename them.
 
-## Current Artists
+## What's on the site
 
-111 photos across 17 clients. Newest first:
-
-| Client | Photos | Shoot |
-|---|---|---|
-| YE | 7 | `shoot-20260903-ye-*` |
-| ROMMULAS | 7 | `shoot-20260820-rommulas-*` |
-| DGNR8 | 13 | `shoot-20260814-dgnr8-*` |
-| NINE VICIOUS | 5 | `shoot-20260724-ninevicious-*` |
-| Sofaygo | 6 | `shoot-20260612-sofaygo-*` |
-| SahBabii | 5 | `shoot-20260612-sahbabii-*` |
-| Don Toliver | 5 | `shoot-20260612-dontoliver-*` |
-| Puma Blue | 15 | `shoot-20260228-puma-*` |
-| 1300saint | 7 | `shoot-20260228-roll-*` |
-| NETTSPEND | 9 | `shoot-20260228-roll-*` |
-| Kels | 2 | `shoot-20260228-roll-*` |
-| Salami | 10 | `shoot-20260228-salami-*` |
-| Frost Children | 6 | legacy `frostchildren-*` |
-| The Hellp | 4 | legacy `thehellp-*` |
-| 2hollis | 3 | legacy `2hollis-*` |
-| Yung Lean | 4 | legacy `yunglean-*` |
-| Osamason | 3 | legacy `osamason-*` |
-
-Counts drift as work is delivered; `src/constants/photos.ts` is the source of truth.
+`src/constants/photos.ts` and the JSON files it imports are the list. The Studio's Library shows
+the same thing with thumbnails.
 
 ## Image References
 
@@ -90,9 +69,7 @@ creates a duplicate filter entry rather than an error.
 See the `imanol-publish` skill (`.claude/skills/imanol-publish/references/photos.md`)
 for the full ingest procedure.
 
-## Image Optimization
+## Small copies
 
-- Use appropriate formats (WebP, AVIF for modern browsers)
-- Optimize file sizes for web
-- Use descriptive filenames following the artist naming convention
-- Include alt text for accessibility
+Add the original only. `npm run build` makes the WebP copies visitors load (`sized/`) and records
+each photo's size and colour. Commit what it makes, and don't edit `sized/` by hand.

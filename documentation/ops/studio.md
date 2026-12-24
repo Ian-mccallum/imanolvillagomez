@@ -143,6 +143,7 @@ The AI worker does not commit or upload. The runner commits whatever it changed,
 - photos under `public/images/` (jpg/png/webp/avif, including `sized/`)
 - `src/constants/data/*.json`, `src/constants/videos.ts`, `src/constants/photos.ts`
 - `src/assets/posters/*.jpg`, `CHANGELOG.md`
+- `public/sitemap.xml`, but only as the runner writes it: anything the AI changed there is discarded
 
 Added lines in `videos.ts`/`photos.ts` can't contain imports, URLs, `fetch`, `window`,
 `document`, `process.env`, `import.meta` and similar: a new entry only needs the helpers
@@ -157,7 +158,9 @@ size (a rerun), and refuses to replace a different live video. Then it checks th
 answers a range request.
 
 **Sitemap dates**: when it commits a drop, the runner sets that day's date in `public/sitemap.xml`
-on Photos or Videos, whichever the drop changed, so Google knows to look again.
+on Photos or Videos, whichever the drop changed, so Google knows to look again. When a drop moves onto a newer `main`,
+`.gitattributes` keeps `main`'s sitemap instead of conflicting, and the runner dates it again.
+Pages changed by hand are dated by hand.
 
 **Approval** ships the exact commit Imanol previewed (`previewSha`): the runner rebases it in a
 fresh worktree only it touches, rechecks the paths, and pushes to `main`.
@@ -206,7 +209,8 @@ instead of waiting for 09:15 UTC, run
 
 Each source is optional: without its variables its card says Ian is connecting it, and
 a failed run keeps the last good numbers. Search Console data lags 2–3 days, and the
-collector inspects 20 sitemap pages per run.
+collector inspects 20 sitemap pages per run. The sitemap was submitted in Search Console on
+December 23, 2026; Google rereads it by itself.
 
 Giving the service account access: Search Console → Settings → Users and permissions →
 Add user, as **Full**. In December 2026 that form refused new service accounts with "email not
