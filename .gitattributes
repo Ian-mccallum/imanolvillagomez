@@ -1,0 +1,2 @@
+# Two drops both date the sitemap: moving one onto main keeps main's copy, and the runner dates it again
+public/sitemap.xml merge=ours

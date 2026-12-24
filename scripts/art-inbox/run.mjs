@@ -31,7 +31,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { preparePreview } from './preview-state.mjs';
-import { contentMovedSince, isDropPath } from './drop-paths.mjs';
+import { contentMovedSince, dateSitemap, GIT_SAFE, isDropPath } from './drop-paths.mjs';
 import { checkPlacements } from './placements.mjs';
 import { verifyOps } from '../../api/_lib/edit.ts';
 import { appendEvent } from '../../src/components/art/studioModel.ts';
@@ -65,7 +65,6 @@ const s3 = new S3Client({
 const Bucket = process.env.R2_BUCKET_NAME;
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
-const GIT_SAFE = ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false'];
 const git = (cwd, ...args) => execFileSync('git', [...GIT_SAFE, ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 ** 2 }).trim();
 const tryGit = (cwd, ...args) => spawnSync('git', [...GIT_SAFE, ...args], { cwd, stdio: 'ignore' }).status === 0;
 /**
@@ -260,6 +259,7 @@ function check(id, base) {
 /** Commit whatever Claude changed. The runner commits: nolai can't write .git. */
 function commit(id, summary) {
   gitw(id, 'add', '-A');
+  dateSitemap((...a) => gitw(id, ...a));
   if (!gitw(id, 'status', '--porcelain')) return false;
   gitw(id, 'commit', '-q', '-m', `Studio drop ${id}: ${summary || 'new work'}`.slice(0, 200));
   return true;

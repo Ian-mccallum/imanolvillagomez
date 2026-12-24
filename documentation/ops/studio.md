@@ -156,6 +156,9 @@ to `videos/<name>` (names `[A-Za-z0-9._-]`, plain files only), skips one already
 size (a rerun), and refuses to replace a different live video. Then it checks the public URL
 answers a range request.
 
+**Sitemap dates**: when it commits a drop, the runner sets that day's date in `public/sitemap.xml`
+on Photos or Videos, whichever the drop changed, so Google knows to look again.
+
 **Approval** ships the exact commit Imanol previewed (`previewSha`): the runner rebases it in a
 fresh worktree only it touches, rechecks the paths, and pushes to `main`.
 
@@ -234,7 +237,8 @@ That installs `art-inbox.timer`: it runs ~90s after login and every 10 minutes.
 
 ### The VPS
 
-The runner is active on the Fortivus Studio VPS (OVH VPS-1, `40.160.97.8`, 2 vCPU / 4GB / 40GB).
+The runner is active on the Fortivus Studio VPS (OVH VPS-1, 2 vCPU / 4GB / 40GB).
+Its address is in `.harness/vps.md`, kept on Ian's machine because this repository is public.
 Fortivus's `scripts/studio/vm/setup.sh` owns the box (Node 24, pinned Claude Code, firewall,
 swap, updates); NOL's setup only checks for it, adds ffmpeg, and never touches Fortivus's
 users, config or service. See `~/Coding/fortivus/docs/studio.md` → "The VM".
@@ -262,8 +266,8 @@ as popups; `ART_HEALTHCHECK_URL` is pinged after every run.
 Install (the VPS's SSH key is `~/.ssh/fortivus_vm`):
 
 ```bash
-scp -i ~/.ssh/fortivus_vm -r scripts/art-inbox/vm ubuntu@40.160.97.8:~/nol-vm
-ssh -i ~/.ssh/fortivus_vm ubuntu@40.160.97.8
+scp -i ~/.ssh/fortivus_vm -r scripts/art-inbox/vm ubuntu@<vm>:~/nol-vm
+ssh -i ~/.ssh/fortivus_vm ubuntu@<vm>
 sudo env GIT_NAME="Ian McCallum" GIT_EMAIL="<GitHub email>" bash ~/nol-vm/setup.sh
 ```
 
